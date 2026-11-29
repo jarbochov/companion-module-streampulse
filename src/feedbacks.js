@@ -14,7 +14,10 @@ const BLUE = 0x1a73e8
 const WHITE = 0xffffff
 const { obsConnectionStatus, communityInsightsStatus } = require('./api')
 const { setOption } = require('./variable-sets')
-const { profileChoices: obsProfileChoices } = require('./actions/obs-studios')
+const {
+	profileChoices: obsProfileChoices,
+	sourceChoices: obsSourceChoices,
+} = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
 const {
@@ -161,6 +164,45 @@ module.exports = async function (self) {
 			],
 			callback: ({ options }) =>
 				self.state.online !== false && !!options.profile && self.state.obsBorders?.activeProfileId === options.profile,
+		},
+		obs_border_source_standby: {
+			name: 'OBS Border: source standby (video block) active',
+			type: 'boolean',
+			defaultStyle: { bgcolor: RED, color: WHITE },
+			options: [
+				{
+					id: 'source',
+					type: 'dropdown',
+					label: 'OBS source',
+					choices: obsSourceChoices(self.state.obsBorders, 'none').length
+						? obsSourceChoices(self.state.obsBorders, 'none')
+						: [{ id: '', label: '(no OBS sources found)' }],
+					default: obsSourceChoices(self.state.obsBorders, 'none')[0]?.id || '',
+				},
+				{ id: 'scene', type: 'textinput', label: 'Scene override (optional)', default: '' },
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.source) return false
+				const ob = self.state.obsBorders || {}
+				const src = String(options.source || '').trim()
+				const scn = String(options.scene || '').trim()
+				const bgCfg = ob.sourceBackgrounds?.[src]
+				if (scn && bgCfg?.sceneOverrides?.[scn]?.standby !== undefined && bgCfg.sceneOverrides[scn].standby !== null) {
+					return Boolean(bgCfg.sceneOverrides[scn].standby)
+				}
+				if (bgCfg && bgCfg.standby !== undefined && bgCfg.standby !== null) {
+					return Boolean(bgCfg.standby)
+				}
+				const assign = ob.assignments?.[src]
+				const pid =
+					(scn && assign?.sceneOverrides?.[scn]) ||
+					assign?.defaultProfileId ||
+					ob.activeProfileId ||
+					''
+				if (!pid || pid === 'none') return false
+				const prof = (ob.profiles || []).find((p) => p.id === pid)
+				return Boolean(prof?.background?.standby)
+			},
 		},
 		obs_pattern_active_profile: {
 			name: 'OBS Pattern: active default profile',

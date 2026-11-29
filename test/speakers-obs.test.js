@@ -443,7 +443,13 @@ test('OBS studio actions, active profile feedback and variables use live studio 
 			Gameplay: { defaultProfileId: 'none', sceneOverrides: { Main: 'border' } },
 		},
 	}
-	self.state.obsPatterns = { activeProfileId: 'pattern', profiles: [{ id: 'pattern', name: 'Stars' }] }
+	self.state.obsPatterns = {
+		activeProfileId: 'pattern',
+		profiles: [{ id: 'pattern', name: 'Stars' }],
+		knownPatternSources: ['StreamPulse Background', 'BRB Backdrop'],
+		knownScenes: ['Main', 'BRB'],
+		assignments: { 'StreamPulse Background': { defaultProfileId: 'pattern', sceneOverrides: {} } },
+	}
 	const calls = []
 	self.api.request = async (...args) => {
 		calls.push(args)
@@ -451,6 +457,10 @@ test('OBS studio actions, active profile feedback and variables use live studio 
 	const run = (fn) => async () => fn()
 	const actions = require('../src/actions/obs-studios')(self, run)
 	assert.equal(actions.obs_pattern_activate.options[0].choices[0].label, 'Stars')
+	const patternTargetOpt = actions.obs_pattern_activate.options.find((o) => o.id === 'targets')
+	assert.equal(patternTargetOpt.type, 'multidropdown')
+	assert.equal(patternTargetOpt.choices[0].id, 'StreamPulse Background')
+	assert.equal(patternTargetOpt.choices[1].id, 'BRB Backdrop')
 
 	// Multi-select source & scene choices sort active border sources/scenes first with clear status labels
 	const borderTargetOpt = actions.obs_border_activate.options.find((o) => o.id === 'targets')
@@ -471,6 +481,15 @@ test('OBS studio actions, active profile feedback and variables use live studio 
 		options: { profile: 'pattern', targets: [], scenes: [], target: '$(test:name)', scene: 'Main' },
 	})
 	await actions.obs_border_standby.callback({ options: { profile: 'border', enabled: '0' } })
+	await actions.obs_border_standby.callback({
+		options: { targets: ['Webcam', 'Gameplay'], scenes: ['Main'], enabled: '1', mode: 'tv-static' },
+	})
+	await actions.obs_border_background.callback({
+		options: { targets: ['Webcam'], mode: 'person', standby: '1' },
+	})
+	await actions.obs_border_background.callback({
+		options: { profile: 'gold', mode: 'gradient', standby: 'keep' },
+	})
 	assert.deepEqual(calls, [
 		[
 			'/api/obs-borders/activate',
@@ -481,13 +500,30 @@ test('OBS studio actions, active profile feedback and variables use live studio 
 			{ method: 'POST', body: { profileId: 'pattern', sourceName: 'Casey Park', sceneName: 'Main' } },
 		],
 		['/api/obs-borders/standby', { method: 'POST', body: { profileId: 'border', enabled: '0' } }],
+		[
+			'/api/obs-borders/standby',
+			{ method: 'POST', body: { sourceNames: ['Webcam', 'Gameplay'], sceneNames: ['Main'], enabled: '1', mode: 'tv-static' } },
+		],
+		[
+			'/api/obs-borders/background',
+			{ method: 'POST', body: { sourceNames: ['Webcam'], mode: 'person', standby: '1' } },
+		],
+		[
+			'/api/obs-borders/background',
+			{ method: 'POST', body: { profileId: 'gold', mode: 'gradient', standby: 'keep' } },
+		],
 	])
+	self.state.obsBorders.sourceBackgrounds = {
+		Webcam: { mode: 'tv-static', standby: true, sceneOverrides: {} },
+	}
 	await defineFeedbacks(self)
 	defineVariables(self)
 	updateVariables(self)
 	assert.equal(self.values.obs_pattern_profile, 'Stars')
 	assert.equal(self.values.obs_border_profile_id, 'border')
 	assert.equal(self.feedbacks.obs_pattern_active_profile.callback({ options: { profile: 'pattern' } }), true)
+	assert.equal(self.feedbacks.obs_border_source_standby.callback({ options: { source: 'Webcam', scene: '' } }), true)
+	assert.equal(self.feedbacks.obs_border_source_standby.callback({ options: { source: 'Gameplay', scene: '' } }), false)
 	self.state.online = false
 	updateVariables(self)
 	assert.equal(self.values.obs_pattern_profile, '')

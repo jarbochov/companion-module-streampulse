@@ -7,10 +7,14 @@ function profileChoices(state) {
 
 function sourceChoices(state, inactiveId = 'none') {
 	const assignments = state?.assignments || {}
+	const sourceBackgrounds = state?.sourceBackgrounds || {}
 	const profileNames = new Map((state?.profiles || []).map((p) => [p.id, p.name || p.id]))
 	const sourceSet = new Set([
 		...Object.keys(assignments),
+		...Object.keys(sourceBackgrounds),
+		...Object.keys(state?.sourceSceneMap || {}),
 		...(Array.isArray(state?.knownSources) ? state.knownSources : []),
+		...(Array.isArray(state?.knownPatternSources) ? state.knownPatternSources : []),
 	])
 	for (const list of Object.values(state?.sceneSources || {})) {
 		if (Array.isArray(list)) list.forEach((src) => src && sourceSet.add(src))
@@ -20,13 +24,17 @@ function sourceChoices(state, inactiveId = 'none') {
 		.filter(Boolean)
 		.map((name) => {
 			const cfg = assignments[name] || {}
+			const bgCfg = sourceBackgrounds[name] || {}
 			const defId = cfg.defaultProfileId || ''
 			const hasDef = Boolean(defId && defId !== inactiveId && defId !== 'inherit')
 			const sceneOverrides = Object.entries(cfg.sceneOverrides || cfg.byScene || {}).filter(
 				([, pid]) => pid && pid !== inactiveId && pid !== 'inherit',
 			)
-			const active = hasDef || sceneOverrides.length > 0
+			const standbyActive =
+				bgCfg.standby === true || Object.values(bgCfg.sceneOverrides || {}).some((s) => s?.standby === true)
+			const active = hasDef || sceneOverrides.length > 0 || standbyActive
 			const parts = []
+			if (standbyActive) parts.push('STANDBY')
 			if (hasDef) parts.push(profileNames.get(defId) || defId)
 			if (sceneOverrides.length === 1) {
 				const [scn, pid] = sceneOverrides[0]
@@ -171,35 +179,194 @@ module.exports = function (self, run) {
 			callback: activate('patterns'),
 		},
 		obs_border_standby: {
-			name: 'OBS Studio: Set border background standby',
-			description: 'Enable, disable or toggle standby for a border profile background.',
+			name: 'OBS Studio: Set border background standby (video block)',
+			description: 'Block or restore video with the border background on one or more OBS sources, or across a border profile.',
 			options: [
+				{
+					id: 'targets',
+					type: 'multidropdown',
+					label: 'OBS sources (multi-select; blank = profile-wide)',
+					choices: sourceChoices(self.state.obsBorders, 'none'),
+					default: [],
+					minSelection: 0,
+				},
+				{
+					id: 'scenes',
+					type: 'multidropdown',
+					label: 'Scenes (optional multi-select; blank = all scenes)',
+					choices: sceneChoices(self.state.obsBorders, 'none'),
+					default: [],
+					minSelection: 0,
+				},
 				{
 					id: 'profile',
 					type: 'dropdown',
-					label: 'Border profile',
+					label: 'Border profile (used when no sources selected)',
 					choices: profileChoices(self.state.obsBorders),
 					default: profileChoices(self.state.obsBorders)[0].id,
 				},
 				{
 					id: 'enabled',
 					type: 'dropdown',
-					label: 'Standby',
+					label: 'Standby (block video)',
 					choices: [
 						{ id: 'toggle', label: 'Toggle' },
-						{ id: '1', label: 'On' },
-						{ id: '0', label: 'Off' },
+						{ id: '1', label: 'On (Block Video)' },
+						{ id: '0', label: 'Off (Show Video)' },
+						{ id: 'inherit', label: 'Inherit from profile (sources only)' },
 					],
 					default: 'toggle',
 				},
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Background fill override',
+					choices: [
+						{ id: 'keep', label: 'Keep / Profile default' },
+						{ id: 'tv-static', label: 'TV Static' },
+						{ id: 'person', label: 'Person Silhouette' },
+						{ id: 'solid', label: 'Solid Color' },
+						{ id: 'gradient', label: 'Gradient' },
+						{ id: 'none', label: 'None (Transparent)' },
+						{ id: 'inherit', label: 'Inherit from profile (sources only)' },
+					],
+					default: 'keep',
+				},
+				{ id: 'target', type: 'textinput', label: 'Custom OBS source (optional, supports variables)', default: '', useVariables: true },
+				{ id: 'scene', type: 'textinput', label: 'Custom scene override (optional, supports variables)', default: '', useVariables: true },
 			],
 			callback: async ({ options }) =>
-				run(() =>
-					self.api.request('/api/obs-borders/standby', {
+				run(async () => {
+					const rawTarget = await self.parseVariablesInString(String(options.target || ''))
+					const rawScene = await self.parseVariablesInString(String(options.scene || ''))
+					const uniqueTargets = [
+						...new Set(
+							[...(Array.isArray(options.targets) ? options.targets : []), ...rawTarget.split(',')]
+								.map((v) => String(v || '').trim())
+								.filter(Boolean),
+						),
+					]
+					const uniqueScenes = [
+						...new Set(
+							[...(Array.isArray(options.scenes) ? options.scenes : []), ...rawScene.split(',')]
+								.map((v) => String(v || '').trim())
+								.filter(Boolean),
+						),
+					]
+					const mode = options.mode && options.mode !== 'keep' ? options.mode : undefined
+					const body = uniqueTargets.length
+						? {
+								sourceNames: uniqueTargets,
+								...(uniqueScenes.length ? { sceneNames: uniqueScenes } : {}),
+								enabled: options.enabled,
+								...(mode ? { mode } : {}),
+							}
+						: {
+								profileId: options.profile,
+								enabled: options.enabled,
+								...(mode ? { mode } : {}),
+							}
+					return self.api.request('/api/obs-borders/standby', {
 						method: 'POST',
-						body: { profileId: options.profile, enabled: options.enabled },
-					}),
-				)(),
+						body,
+					})
+				})(),
+		},
+		obs_border_background: {
+			name: 'OBS Studio: Set border background fill',
+			description: 'Change the border background fill (TV Static, Person, Solid, Gradient, None) on one or more OBS sources or a border profile.',
+			options: [
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Background fill',
+					choices: [
+						{ id: 'tv-static', label: 'TV Static' },
+						{ id: 'person', label: 'Person Silhouette' },
+						{ id: 'solid', label: 'Solid Color' },
+						{ id: 'gradient', label: 'Gradient' },
+						{ id: 'none', label: 'None (Transparent)' },
+						{ id: 'inherit', label: 'Inherit from profile (sources only)' },
+					],
+					default: 'tv-static',
+				},
+				{
+					id: 'standby',
+					type: 'dropdown',
+					label: 'Standby (block video)',
+					choices: [
+						{ id: 'keep', label: 'Keep current' },
+						{ id: '1', label: 'On (Block Video)' },
+						{ id: '0', label: 'Off (Show Video)' },
+						{ id: 'toggle', label: 'Toggle' },
+						{ id: 'inherit', label: 'Inherit from profile (sources only)' },
+					],
+					default: 'keep',
+				},
+				{
+					id: 'targets',
+					type: 'multidropdown',
+					label: 'OBS sources (multi-select; blank = border profile)',
+					choices: sourceChoices(self.state.obsBorders, 'none'),
+					default: [],
+					minSelection: 0,
+				},
+				{
+					id: 'scenes',
+					type: 'multidropdown',
+					label: 'Scenes (optional multi-select)',
+					choices: sceneChoices(self.state.obsBorders, 'none'),
+					default: [],
+					minSelection: 0,
+				},
+				{
+					id: 'profile',
+					type: 'dropdown',
+					label: 'Border profile (used when no sources selected)',
+					choices: profileChoices(self.state.obsBorders),
+					default: profileChoices(self.state.obsBorders)[0].id,
+				},
+				{ id: 'target', type: 'textinput', label: 'Custom OBS source (optional, supports variables)', default: '', useVariables: true },
+				{ id: 'scene', type: 'textinput', label: 'Custom scene override (optional, supports variables)', default: '', useVariables: true },
+			],
+			callback: async ({ options }) =>
+				run(async () => {
+					const rawTarget = await self.parseVariablesInString(String(options.target || ''))
+					const rawScene = await self.parseVariablesInString(String(options.scene || ''))
+					const uniqueTargets = [
+						...new Set(
+							[...(Array.isArray(options.targets) ? options.targets : []), ...rawTarget.split(',')]
+								.map((v) => String(v || '').trim())
+								.filter(Boolean),
+						),
+					]
+					const uniqueScenes = [
+						...new Set(
+							[...(Array.isArray(options.scenes) ? options.scenes : []), ...rawScene.split(',')]
+								.map((v) => String(v || '').trim())
+								.filter(Boolean),
+						),
+					]
+					if (!uniqueTargets.length && options.mode === 'inherit') {
+						throw new Error('Select at least one OBS source to use Inherit')
+					}
+					const body = uniqueTargets.length
+						? {
+								sourceNames: uniqueTargets,
+								...(uniqueScenes.length ? { sceneNames: uniqueScenes } : {}),
+								mode: options.mode,
+								standby: options.standby || 'keep',
+							}
+						: {
+								profileId: options.profile,
+								mode: options.mode,
+								standby: options.standby || 'keep',
+							}
+					return self.api.request('/api/obs-borders/background', {
+						method: 'POST',
+						body,
+					})
+				})(),
 		},
 		obs_layout_apply: {
 			name: 'OBS Studio: Apply saved scene layout',
@@ -291,4 +458,6 @@ module.exports = function (self, run) {
 }
 
 module.exports.profileChoices = profileChoices
+module.exports.sourceChoices = sourceChoices
+module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices

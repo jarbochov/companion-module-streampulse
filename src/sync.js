@@ -158,11 +158,18 @@ function choiceSignature(state) {
 		...['obsBorders', 'obsPatterns'].map((key) => [
 			(state[key]?.profiles || []).map((profile) => [profile.id, profile.name]),
 			state[key]?.knownSources || [],
+			state[key]?.knownPatternSources || [],
 			state[key]?.knownScenes || [],
 			Object.entries(state[key]?.assignments || {}).map(([src, cfg]) => [
 				src,
 				cfg?.defaultProfileId || '',
 				Object.entries(cfg?.sceneOverrides || cfg?.byScene || {}),
+			]),
+			Object.entries(state[key]?.sourceBackgrounds || {}).map(([src, cfg]) => [
+				src,
+				cfg?.mode || '',
+				cfg?.standby ?? null,
+				Object.entries(cfg?.sceneOverrides || {}),
 			]),
 		]),
 		(state.obsLayout?.layouts || []).map((layout) => [layout.id, layout.name, layout.sceneName]),
