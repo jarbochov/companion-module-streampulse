@@ -13,6 +13,7 @@ const AMBER = 0xcc8800
 const BLUE = 0x1a73e8
 const WHITE = 0xffffff
 const { obsConnectionStatus, communityInsightsStatus } = require('./api')
+const { stateOption, sourceStateActive } = require('./source-states')
 const { setOption } = require('./variable-sets')
 const {
 	profileChoices: obsProfileChoices,
@@ -104,6 +105,13 @@ module.exports = async function (self) {
 			],
 			callback: ({ options }) =>
 				communityInsightsStatus(self.state.online === false ? null : self.state.communityInsights) === options.status,
+		},
+		obs_source_state_active: {
+			name: 'OBS Layout: source state active',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [stateOption(self.state.obsSourceStates, 'id', 'Source state')],
+			callback: ({ options }) => sourceStateActive(self, options.id),
 		},
 		obs_connected: {
 			name: 'OBS: connected',

@@ -5,6 +5,8 @@ const defineFeedbacks = require('../src/feedbacks')
 const definePresets = require('../src/presets')
 const { defineVariables, updateVariables } = require('../src/variables')
 const { choiceSignature } = require('../src/sync')
+const { collect, jobsFor } = require('../src/sync')
+const { StreamPulseApi } = require('../src/api')
 
 function createMock() {
 	const requests = []
@@ -121,9 +123,77 @@ function createMock() {
 			self.logs.push({ level, message })
 		},
 	}
+
 	return { self, requests }
 }
 
+test('OBS source states use scoped active IDs, dynamic choices and encoded control requests', async () => {
+	const { self, requests } = createMock()
+	const api = new StreamPulseApi('localhost', 3000)
+	api.request = self.api.request
+	self.api = api
+	const first = { id: 'wide & one', name: 'Wide', sceneName: 'Show', sceneItemId: 7, sourceName: 'Camera' }
+	const second = { ...first, id: 'close/two', name: 'Close', containerName: 'Show' }
+	const other = { ...first, id: 'other', name: 'Other', containerName: 'Group' }
+	self.state.obsSourceStates = {
+		enabled: true,
+		obsConnected: true,
+		states: [first, second, other],
+		items: [
+			{ ...first, status: 'active', activeStateIds: [first.id, second.id], lastStateId: second.id },
+			{ ...other, status: 'modified', activeStateIds: [], lastStateId: other.id },
+		],
+	}
+	defineActions(self)
+	defineFeedbacks(self)
+	defineVariables(self)
+	updateVariables(self)
+	assert.equal(self.actions.obs_source_state_apply.options[0].choices[0].label, 'Show / Camera [7] — Wide')
+	const active = self.feedbacks.obs_source_state_active.callback
+	assert.equal(active({ options: { id: first.id } }), true)
+	assert.equal(active({ options: { id: second.id } }), true)
+	assert.equal(active({ options: { id: other.id } }), false)
+	self.state.obsSourceStates.items[0].activeStateIds.push(other.id)
+	assert.equal(active({ options: { id: other.id } }), false)
+	assert.equal(self.variableValues.obs_source_states_active, '1')
+	assert.equal(self.variableValues.obs_source_states_modified, '1')
+	assert.equal(self.variableValues.obs_source_states_count, '3')
+	assert.ok(Array.isArray(self.variableDefinitions))
+	await self.actions.obs_source_state_apply.callback({ options: { id: first.id } })
+	await self.actions.obs_source_state_cycle.callback({ options: { id: first.id, dir: 'prev' } })
+	await self.actions.obs_source_state_toggle.callback({ options: { a: first.id, b: second.id } })
+	await self.actions.obs_source_state_toggle.callback({ options: { a: first.id, b: other.id } })
+	assert.deepEqual(
+		requests.map(({ path, opts }) => [path, opts.method]),
+		[
+			['/api/obs-layout/source-states/apply?id=wide+%26+one', 'POST'],
+			['/api/obs-layout/source-states/cycle?id=wide+%26+one&dir=prev', 'POST'],
+			['/api/obs-layout/source-states/toggle?a=wide+%26+one&b=close%2Ftwo', 'POST'],
+		],
+	)
+	const signature = choiceSignature(self.state)
+	second.name = 'Tight'
+	assert.notEqual(choiceSignature(self.state), signature)
+	self.state.online = false
+	assert.equal(active({ options: { id: first.id } }), false)
+	updateVariables(self)
+	assert.equal(self.variableValues.obs_source_states_enabled, 'unavailable')
+	assert.equal(self.variableValues.obs_source_states_active, '')
+})
+
+test('OBS source states use live shared polling and clear stale snapshots on failure', async () => {
+	const snapshot = { states: [], items: [], enabled: true, obsConnected: false }
+	const api = { sourceStates: async () => snapshot }
+	const jobs = jobsFor(api, ['live'])
+	assert.deepEqual((await collect(jobs)).obsSourceStates, snapshot)
+	api.sourceStates = async () => {
+		throw new Error('unavailable')
+	}
+	assert.equal((await collect(jobs)).obsSourceStates, null)
+	const client = new StreamPulseApi('localhost', 3000)
+	client.request = async (path) => path
+	assert.equal(await client.sourceStates(), '/api/obs-layout/source-states/status')
+})
 test('Credit Suite: actions, variables, feedbacks, presets and choiceSignature follow live state', async () => {
 	const { self, requests } = createMock()
 	defineActions(self)

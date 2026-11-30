@@ -45,6 +45,18 @@ class StreamPulseApi {
 	weather() {
 		return this.request('/api/weather')
 	}
+	sourceStates() {
+		return this.request('/api/obs-layout/source-states/status')
+	}
+	sourceStateApply(id) {
+		return this.request(`/api/obs-layout/source-states/apply?${new URLSearchParams({ id })}`, { method: 'POST' })
+	}
+	sourceStateCycle(id, dir) {
+		return this.request(`/api/obs-layout/source-states/cycle?${new URLSearchParams({ id, dir })}`, { method: 'POST' })
+	}
+	sourceStateToggle(a, b) {
+		return this.request(`/api/obs-layout/source-states/toggle?${new URLSearchParams({ a, b })}`, { method: 'POST' })
+	}
 
 	overlays() {
 		return this.request('/api/custom-overlays')

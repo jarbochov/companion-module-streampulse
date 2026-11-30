@@ -43,6 +43,7 @@ function jobsFor(api, groups, wanted = []) {
 	add('live', async () => ({ tournament: (await api.tournament(false)).tournament || null }))
 	add('live', async () => ({ pollTournament: (await api.tournament(true)).tournament || null }))
 	add('live', async () => ({ chatActivity: await api.chatActivity() }))
+	add('live', async () => ({ obsSourceStates: await api.sourceStates().catch(() => null) }))
 	if (wanted.length) add('live', async () => ({ placeholders: await api.placeholders() }))
 	add('discovery', async () => ({ overlayList: await api.overlays() }))
 	add('discovery', async () => ({ communityInsights: await api.communityInsightsStatus().catch(() => null) }))
@@ -173,6 +174,9 @@ function choiceSignature(state) {
 			]),
 		]),
 		(state.obsLayout?.layouts || []).map((layout) => [layout.id, layout.name, layout.sceneName]),
+		(state.obsSourceStates?.states || []).map((state) => [
+			state.id, state.name, state.sceneName, state.containerName, state.sceneItemId, state.sourceName,
+		]),
 		(state.creditSuite?.projects || []).map((project) => [project.id, project.name]),
 		(state.operator?.profiles || []).map((profile) => [profile.id, profile.name]),
 		(state.operator?.runbooks || []).map((rb) => [

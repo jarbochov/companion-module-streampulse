@@ -56,6 +56,13 @@ const STATIC_VARS = {
 	obs_pattern_profile_id: 'OBS Pattern: active default profile ID',
 	obs_pattern_profile: 'OBS Pattern: active default profile name',
 	obs_layout_count: 'OBS Layout Studio: saved scene layouts',
+	obs_source_states_enabled: 'OBS Layout source states enabled (yes / no / unavailable)',
+	obs_source_states_obs_connected: 'OBS Layout source states OBS connected (yes / no / unavailable)',
+	obs_source_states_count: 'OBS Layout: saved source states',
+	obs_source_states_active: 'OBS Layout: active source items',
+	obs_source_states_modified: 'OBS Layout: modified source items',
+	obs_source_states_transitioning: 'OBS Layout: transitioning source items',
+	obs_source_states_unavailable: 'OBS Layout: unavailable source items',
 	credit_suite_playing: 'Credit Suite: actively playing (yes / no)',
 	credit_suite_state: 'Credit Suite: playback state (playing / paused / ended / disabled)',
 	credit_suite_project_id: 'Credit Suite: active project ID',
@@ -644,6 +651,15 @@ function updateVariables(self) {
 			: 0
 	const csSpeed = Number(csTransport.speedRate) || 1
 	values.obs_layout_count = String((self.state.obsLayout?.layouts || []).length)
+	const sourceStates = self.state.online === false ? null : self.state.obsSourceStates
+	values.obs_source_states_enabled = sourceStates ? yn(sourceStates.enabled) : 'unavailable'
+	values.obs_source_states_obs_connected = sourceStates ? yn(sourceStates.obsConnected) : 'unavailable'
+	values.obs_source_states_count = sourceStates ? String((sourceStates.states || []).length) : ''
+	for (const status of ['active', 'modified', 'transitioning', 'unavailable']) {
+		values[`obs_source_states_${status}`] = sourceStates
+			? String((sourceStates.items || []).filter((item) => item.status === status).length)
+			: ''
+	}
 	values.credit_suite_playing = yn(csPlaying)
 	values.credit_suite_state = !csEnabled
 		? 'disabled'

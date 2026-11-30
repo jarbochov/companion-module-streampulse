@@ -38,6 +38,7 @@ function initialState() {
 		obsBorders: null,
 		obsPatterns: null,
 		obsLayout: null,
+		obsSourceStates: null,
 		creditSuite: null,
 		operator: null,
 		multiplayerBingo: null,
