@@ -48,14 +48,23 @@ class StreamPulseApi {
 	sourceStates() {
 		return this.request('/api/obs-layout/source-states/status')
 	}
-	sourceStateApply(id) {
-		return this.request(`/api/obs-layout/source-states/apply?${new URLSearchParams({ id })}`, { method: 'POST' })
+	sourceStateApply(id, animation) {
+		return this.request(
+			`/api/obs-layout/source-states/apply?${new URLSearchParams({ id, ...(animation === 'default' ? { animation } : {}) })}`,
+			{ method: 'POST' },
+		)
 	}
-	sourceStateCycle(id, dir) {
-		return this.request(`/api/obs-layout/source-states/cycle?${new URLSearchParams({ id, dir })}`, { method: 'POST' })
+	sourceStateCycle(id, dir, animation) {
+		return this.request(
+			`/api/obs-layout/source-states/cycle?${new URLSearchParams({ id, dir, ...(animation === 'default' ? { animation } : {}) })}`,
+			{ method: 'POST' },
+		)
 	}
-	sourceStateToggle(a, b) {
-		return this.request(`/api/obs-layout/source-states/toggle?${new URLSearchParams({ a, b })}`, { method: 'POST' })
+	sourceStateToggle(a, b, animation) {
+		return this.request(
+			`/api/obs-layout/source-states/toggle?${new URLSearchParams({ a, b, ...(animation === 'default' ? { animation } : {}) })}`,
+			{ method: 'POST' },
+		)
 	}
 
 	overlays() {

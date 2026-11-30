@@ -12,7 +12,8 @@ function sameTarget(a, b) {
 	return (
 		a.sceneName === b.sceneName &&
 		(a.containerName || a.sceneName) === (b.containerName || b.sceneName) &&
-		a.sceneItemId === b.sceneItemId
+		a.sceneItemId === b.sceneItemId &&
+		a.sourceName === b.sourceName
 	)
 }
 
@@ -21,17 +22,30 @@ function stateOption(snapshot, id, label) {
 	return { id, type: 'dropdown', label, choices, default: choices[0].id }
 }
 
+function animationOption() {
+	return {
+		id: 'animation',
+		type: 'dropdown',
+		label: 'Animation',
+		choices: [
+			{ id: 'auto', label: 'Auto (matching transition or default)' },
+			{ id: 'default', label: 'Default animation only' },
+		],
+		default: 'auto',
+	}
+}
+
 function sourceStateActions(self, run) {
 	const option = (id, label) => stateOption(self.state.obsSourceStates, id, label)
 	return {
 		obs_source_state_apply: {
 			name: 'OBS Layout: Apply source state',
 			description: 'Apply a saved state to its OBS scene item.',
-			options: [option('id', 'Source state')],
+			options: [option('id', 'Source state'), animationOption()],
 			callback: ({ options }) =>
 				run(() => {
 					if (!options.id) throw new Error('Select a source state first')
-					return self.api.sourceStateApply(options.id)
+					return self.api.sourceStateApply(options.id, options.animation)
 				})(),
 		},
 		obs_source_state_cycle: {
@@ -49,26 +63,27 @@ function sourceStateActions(self, run) {
 					],
 					default: 'next',
 				},
+				animationOption(),
 			],
 			callback: ({ options }) =>
 				run(() => {
 					if (!options.id) throw new Error('Select a reference source state first')
 					if (!['next', 'prev'].includes(options.dir)) throw new Error('Select a valid direction')
-					return self.api.sourceStateCycle(options.id, options.dir)
+					return self.api.sourceStateCycle(options.id, options.dir, options.animation)
 				})(),
 		},
 		obs_source_state_toggle: {
 			name: 'OBS Layout: Toggle source states',
 			description: 'Toggle between two saved states for the same OBS scene item.',
-			options: [option('a', 'State A'), option('b', 'State B')],
+			options: [option('a', 'State A'), option('b', 'State B'), animationOption()],
 			callback: ({ options }) =>
 				run(() => {
 					if (!options.a || !options.b) throw new Error('Select both source states first')
 					const states = self.state.obsSourceStates?.states || []
 					const a = states.find((state) => state.id === options.a)
 					const b = states.find((state) => state.id === options.b)
-					if (a && b && !sameTarget(a, b)) throw new Error('Source states must target the same scene item')
-					return self.api.sourceStateToggle(options.a, options.b)
+					if (a && b && !sameTarget(a, b)) throw new Error('Source states must target the same scene item and source')
+					return self.api.sourceStateToggle(options.a, options.b, options.animation)
 				})(),
 		},
 	}

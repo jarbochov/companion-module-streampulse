@@ -107,8 +107,20 @@ function profileOptions(state, label, special, inactiveId = 'none') {
 			default: [],
 			minSelection: 0,
 		},
-		{ id: 'target', type: 'textinput', label: 'Custom OBS source (optional, supports variables)', default: '', useVariables: true },
-		{ id: 'scene', type: 'textinput', label: 'Custom scene override (optional, supports variables)', default: '', useVariables: true },
+		{
+			id: 'target',
+			type: 'textinput',
+			label: 'Custom OBS source (optional, supports variables)',
+			default: '',
+			useVariables: true,
+		},
+		{
+			id: 'scene',
+			type: 'textinput',
+			label: 'Custom scene override (optional, supports variables)',
+			default: '',
+			useVariables: true,
+		},
 	]
 }
 
@@ -119,16 +131,10 @@ module.exports = function (self, run) {
 			run(async () => {
 				const rawTarget = await self.parseVariablesInString(String(options.target || ''))
 				const rawScene = await self.parseVariablesInString(String(options.scene || ''))
-				const targets = [
-					...(Array.isArray(options.targets) ? options.targets : []),
-					...rawTarget.split(','),
-				]
+				const targets = [...(Array.isArray(options.targets) ? options.targets : []), ...rawTarget.split(',')]
 					.map((v) => String(v || '').trim())
 					.filter(Boolean)
-				const scenes = [
-					...(Array.isArray(options.scenes) ? options.scenes : []),
-					...rawScene.split(','),
-				]
+				const scenes = [...(Array.isArray(options.scenes) ? options.scenes : []), ...rawScene.split(',')]
 					.map((v) => String(v || '').trim())
 					.filter(Boolean)
 				const uniqueTargets = [...new Set(targets)]
@@ -180,7 +186,8 @@ module.exports = function (self, run) {
 		},
 		obs_border_standby: {
 			name: 'OBS Studio: Set border background standby (video block)',
-			description: 'Block or restore video with the border background on one or more OBS sources, or across a border profile.',
+			description:
+				'Block or restore video with the border background on one or more OBS sources, or across a border profile.',
 			options: [
 				{
 					id: 'targets',
@@ -232,8 +239,20 @@ module.exports = function (self, run) {
 					],
 					default: 'keep',
 				},
-				{ id: 'target', type: 'textinput', label: 'Custom OBS source (optional, supports variables)', default: '', useVariables: true },
-				{ id: 'scene', type: 'textinput', label: 'Custom scene override (optional, supports variables)', default: '', useVariables: true },
+				{
+					id: 'target',
+					type: 'textinput',
+					label: 'Custom OBS source (optional, supports variables)',
+					default: '',
+					useVariables: true,
+				},
+				{
+					id: 'scene',
+					type: 'textinput',
+					label: 'Custom scene override (optional, supports variables)',
+					default: '',
+					useVariables: true,
+				},
 			],
 			callback: async ({ options }) =>
 				run(async () => {
@@ -274,7 +293,8 @@ module.exports = function (self, run) {
 		},
 		obs_border_background: {
 			name: 'OBS Studio: Set border background fill',
-			description: 'Change the border background fill (TV Static, Person, Solid, Gradient, None) on one or more OBS sources or a border profile.',
+			description:
+				'Change the border background fill (TV Static, Person, Solid, Gradient, None) on one or more OBS sources or a border profile.',
 			options: [
 				{
 					id: 'mode',
@@ -326,8 +346,20 @@ module.exports = function (self, run) {
 					choices: profileChoices(self.state.obsBorders),
 					default: profileChoices(self.state.obsBorders)[0].id,
 				},
-				{ id: 'target', type: 'textinput', label: 'Custom OBS source (optional, supports variables)', default: '', useVariables: true },
-				{ id: 'scene', type: 'textinput', label: 'Custom scene override (optional, supports variables)', default: '', useVariables: true },
+				{
+					id: 'target',
+					type: 'textinput',
+					label: 'Custom OBS source (optional, supports variables)',
+					default: '',
+					useVariables: true,
+				},
+				{
+					id: 'scene',
+					type: 'textinput',
+					label: 'Custom scene override (optional, supports variables)',
+					default: '',
+					useVariables: true,
+				},
 			],
 			callback: async ({ options }) =>
 				run(async () => {
@@ -370,7 +402,8 @@ module.exports = function (self, run) {
 		},
 		obs_layout_apply: {
 			name: 'OBS Studio: Apply saved scene layout',
-			description: 'Smoothly animate OBS scene sources to a saved OBS Layout Studio preset.',
+			description:
+				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Canvas-edge effects require the current OBS Lua helper; their timing is independent of the movement override.',
 			options: [
 				{
 					id: 'layout',
@@ -382,7 +415,7 @@ module.exports = function (self, run) {
 				{
 					id: 'durationMs',
 					type: 'number',
-					label: 'Duration override (ms, 0 = preset default)',
+					label: 'Movement duration override (ms, 0 = preset default)',
 					default: 0,
 					min: 0,
 					max: 10000,

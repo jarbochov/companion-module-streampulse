@@ -163,12 +163,18 @@ test('OBS source states use scoped active IDs, dynamic choices and encoded contr
 	await self.actions.obs_source_state_cycle.callback({ options: { id: first.id, dir: 'prev' } })
 	await self.actions.obs_source_state_toggle.callback({ options: { a: first.id, b: second.id } })
 	await self.actions.obs_source_state_toggle.callback({ options: { a: first.id, b: other.id } })
+	await self.actions.obs_source_state_apply.callback({ options: { id: first.id, animation: 'default' } })
+	await self.actions.obs_source_state_cycle.callback({ options: { id: first.id, dir: 'next', animation: 'default' } })
+	await self.actions.obs_source_state_toggle.callback({ options: { a: first.id, b: second.id, animation: 'default' } })
 	assert.deepEqual(
 		requests.map(({ path, opts }) => [path, opts.method]),
 		[
 			['/api/obs-layout/source-states/apply?id=wide+%26+one', 'POST'],
 			['/api/obs-layout/source-states/cycle?id=wide+%26+one&dir=prev', 'POST'],
 			['/api/obs-layout/source-states/toggle?a=wide+%26+one&b=close%2Ftwo', 'POST'],
+			['/api/obs-layout/source-states/apply?id=wide+%26+one&animation=default', 'POST'],
+			['/api/obs-layout/source-states/cycle?id=wide+%26+one&dir=next&animation=default', 'POST'],
+			['/api/obs-layout/source-states/toggle?a=wide+%26+one&b=close%2Ftwo&animation=default', 'POST'],
 		],
 	)
 	const signature = choiceSignature(self.state)
