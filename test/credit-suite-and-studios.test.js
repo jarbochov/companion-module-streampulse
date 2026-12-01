@@ -288,8 +288,20 @@ test('OBS slot Hidden and Standby modes have independent actions, tallies, prese
 	slot.emptyMode = 'hidden'
 	assert.notEqual(choiceSignature(self.state), standbySignature)
 	assert.equal(self.feedbacks.obs_source_slot_active.callback({ options: { selection: `${slot.id}::` } }), true)
+	const presetChoices = self.actions.obs_layout_slot_preset_apply.options[0].choices
+	assert.match(presetChoices.find((c) => c.id === 'standby').label, /: Standby\]$/)
+	assert.match(presetChoices.find((c) => c.id === 'hidden').label, /: Hidden\]$/)
 	await self.actions.obs_layout_source_slot_mode.callback({ options: { slot: slot.id, mode: 'standby' } })
 	assert.deepEqual(requests[0].opts.body, { id: slot.id, sourceName: '', emptyMode: 'standby' })
+	await self.actions.obs_layout_source_slot_cycle.callback({
+		options: { slot: slot.id, dir: 'next', includeHidden: true, includeStandby: true },
+	})
+	assert.deepEqual(requests[1].opts.body, {
+		id: slot.id,
+		dir: 'next',
+		includeHidden: true,
+		includeStandby: true,
+	})
 })
 
 test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and variables work cleanly', async () => {
@@ -346,7 +358,10 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 			['/api/obs-layout/layouts/apply', { id: 'layout-main', durationMs: 650 }],
 			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '4K Camera' }],
 			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '' }],
-			['/api/obs-layout/source-slots/cycle', { id: 'slot-camera', dir: 'next', includeHidden: true }],
+			[
+				'/api/obs-layout/source-slots/cycle',
+				{ id: 'slot-camera', dir: 'next', includeHidden: true, includeStandby: false },
+			],
 			['/api/operator/profile/select', { id: 'op-intermission' }],
 			['/api/multiplayer-bingo/flags', { locked: true }],
 			['/api/multiplayer-bingo/focus', { card: 'card-2', toggle: true }],

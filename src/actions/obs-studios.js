@@ -126,7 +126,10 @@ function slotPresetChoices(state) {
 					? preset.description
 					: assignments
 							.slice(0, 3)
-							.map((a) => `${slotNameById.get(a.slotId) || a.slotId}: ${a.sourceName || 'Hidden'}`)
+							.map(
+								(a) =>
+									`${slotNameById.get(a.slotId) || a.slotId}: ${a.sourceName || (a.emptyMode === 'standby' ? 'Standby' : 'Hidden')}`
+							)
 							.join(', ') + (assignments.length > 3 ? ', …' : '')
 				return {
 					id: preset.id,
@@ -565,7 +568,13 @@ module.exports = function (self, run) {
 				{
 					id: 'includeHidden',
 					type: 'checkbox',
-					label: 'Include (None / Hidden) in cycle',
+					label: 'Include Hidden (content & frame off) in cycle',
+					default: false,
+				},
+				{
+					id: 'includeStandby',
+					type: 'checkbox',
+					label: 'Include Standby (keep border) in cycle',
 					default: false,
 				},
 			],
@@ -578,6 +587,7 @@ module.exports = function (self, run) {
 							id: options.slot,
 							dir: options.dir === 'prev' ? 'prev' : 'next',
 							includeHidden: Boolean(options.includeHidden),
+							includeStandby: Boolean(options.includeStandby),
 						},
 					})
 				})(),
