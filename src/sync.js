@@ -190,12 +190,14 @@ function choiceSignature(state) {
 			slot.poolId,
 			slot.slotScene,
 			slot.selectedSource,
+			slot.emptyMode,
+			slot.standbySource,
 			(slot.sources || []).map((source) => source.sourceName),
 		]),
 		(state.obsLayout?.sourceSlotPresets || []).map((preset) => [
 			preset.id,
 			preset.name,
-			(preset.assignments || []).map((a) => [a.slotId, a.sourceName]),
+			(preset.assignments || []).map((a) => [a.slotId, a.sourceName, a.emptyMode]),
 		]),
 		(state.obsSourceStates?.states || []).map((state) => [
 			state.id,

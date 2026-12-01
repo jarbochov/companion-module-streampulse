@@ -260,6 +260,38 @@ test('Credit Suite: actions, variables, feedbacks, presets and choiceSignature f
 	assert.notEqual(choiceSignature(self.state), sigBefore)
 })
 
+test('OBS slot Hidden and Standby modes have independent actions, tallies, preset matches and variables', async () => {
+	const { self, requests } = createMock()
+	const slot = self.state.obsLayout.sourceSlots[0]
+	slot.selectedSource = ''
+	slot.emptyMode = 'standby'
+	slot.standbySource = 'Fictional Holding Scene'
+	self.state.obsLayout.sourceSlotPresets = [
+		{ id: 'hidden', name: 'Hidden', assignments: [{ slotId: slot.id, sourceName: '' }] },
+		{ id: 'standby', name: 'Standby', assignments: [{ slotId: slot.id, sourceName: '', emptyMode: 'standby' }] },
+	]
+	defineActions(self)
+	defineFeedbacks(self)
+	defineVariables(self)
+	updateVariables(self)
+	assert.equal(self.feedbacks.obs_source_slot_active.callback({ options: { selection: `${slot.id}::` } }), false)
+	assert.equal(self.feedbacks.obs_source_slot_mode.callback({ options: { slot: slot.id, mode: 'standby' } }), true)
+	assert.equal(self.feedbacks.obs_source_slot_mode.callback({ options: { slot: slot.id, mode: 'hidden' } }), false)
+	assert.equal(self.feedbacks.obs_slot_preset_active.callback({ options: { preset: 'hidden' } }), false)
+	assert.equal(self.feedbacks.obs_slot_preset_active.callback({ options: { preset: 'standby' } }), true)
+	const modeKey = Object.keys(self.variableValues).find((key) => key.startsWith('obs_slot_') && key.endsWith('_mode'))
+	assert.ok(modeKey)
+	assert.equal(self.variableValues[modeKey], 'standby')
+	assert.equal(self.variableValues[modeKey.replace(/_mode$/, '_active')], 'Standby')
+	assert.equal(self.variableValues[modeKey.replace(/_mode$/, '_standby_source')], slot.standbySource)
+	const standbySignature = choiceSignature(self.state)
+	slot.emptyMode = 'hidden'
+	assert.notEqual(choiceSignature(self.state), standbySignature)
+	assert.equal(self.feedbacks.obs_source_slot_active.callback({ options: { selection: `${slot.id}::` } }), true)
+	await self.actions.obs_layout_source_slot_mode.callback({ options: { slot: slot.id, mode: 'standby' } })
+	assert.deepEqual(requests[0].opts.body, { id: slot.id, sourceName: '', emptyMode: 'standby' })
+})
+
 test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and variables work cleanly', async () => {
 	const { self, requests } = createMock()
 	defineActions(self)

@@ -20,6 +20,7 @@ const {
 	sourceChoices: obsSourceChoices,
 	sourceSlotChoices: obsSourceSlotChoices,
 	slotPresetChoices: obsSlotPresetChoices,
+	slotOnlyChoices: obsSlotOnlyChoices,
 } = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
@@ -204,11 +205,7 @@ module.exports = async function (self) {
 					return Boolean(bgCfg.standby)
 				}
 				const assign = ob.assignments?.[src]
-				const pid =
-					(scn && assign?.sceneOverrides?.[scn]) ||
-					assign?.defaultProfileId ||
-					ob.activeProfileId ||
-					''
+				const pid = (scn && assign?.sceneOverrides?.[scn]) || assign?.defaultProfileId || ob.activeProfileId || ''
 				if (!pid || pid === 'none') return false
 				const prof = (ob.profiles || []).find((p) => p.id === pid)
 				return Boolean(prof?.background?.standby)
@@ -252,7 +249,36 @@ module.exports = async function (self) {
 				const sourceName = raw.slice(separator + 2)
 				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === slotId)
 				if (!slot) return false
-				return String(slot.selectedSource || '') === sourceName
+				return String(slot.selectedSource || '') === sourceName && (sourceName !== '' || slot.emptyMode !== 'standby')
+			},
+		},
+		obs_source_slot_mode: {
+			name: 'OBS Layout: Source Slot Hidden or Standby',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: obsSlotOnlyChoices(self.state.obsLayout),
+					default: obsSlotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					choices: [
+						{ id: 'hidden', label: 'Hidden' },
+						{ id: 'standby', label: 'Standby' },
+					],
+					default: 'hidden',
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false) return false
+				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === options.slot)
+				return Boolean(slot && !slot.selectedSource && (slot.emptyMode || 'hidden') === options.mode)
 			},
 		},
 		obs_slot_preset_active: {
@@ -276,7 +302,11 @@ module.exports = async function (self) {
 				const slots = self.state.obsLayout?.sourceSlots || []
 				return assignments.every((entry) => {
 					const slot = slots.find((s) => s.id === entry.slotId)
-					return Boolean(slot && String(slot.selectedSource || '') === String(entry.sourceName || ''))
+					return Boolean(
+						slot &&
+						String(slot.selectedSource || '') === String(entry.sourceName || '') &&
+						(slot.selectedSource || (slot.emptyMode || 'hidden') === (entry.emptyMode || 'hidden')),
+					)
 				})
 			},
 		},

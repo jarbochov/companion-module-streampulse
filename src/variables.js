@@ -304,6 +304,8 @@ function defineVariables(self) {
 	for (const { slot, slug: s } of obsSlotEntries(self.state.obsLayout?.sourceSlots)) {
 		const label = slot.name || slot.id
 		defs[`obs_slot_${s}_active`] = { name: `OBS Slot ${label}: active input` }
+		defs[`obs_slot_${s}_mode`] = { name: `OBS Slot ${label}: source, hidden or standby` }
+		defs[`obs_slot_${s}_standby_source`] = { name: `OBS Slot ${label}: standby input (empty = border background)` }
 		defs[`obs_slot_${s}_pool`] = { name: `OBS Slot ${label}: linked pool` }
 		defs[`obs_slot_${s}_count`] = { name: `OBS Slot ${label}: input count` }
 	}
@@ -684,7 +686,11 @@ function updateVariables(self) {
 		if (!assignments.length) return false
 		return assignments.every((entry) => {
 			const slot = obsSlotsById.get(entry.slotId)
-			return Boolean(slot && String(slot.selectedSource || '') === String(entry.sourceName || ''))
+			return Boolean(
+				slot &&
+				String(slot.selectedSource || '') === String(entry.sourceName || '') &&
+				(slot.selectedSource || (slot.emptyMode || 'hidden') === (entry.emptyMode || 'hidden')),
+			)
 		})
 	})
 	values.obs_layout_count = String((self.state.obsLayout?.layouts || []).length)
@@ -694,7 +700,9 @@ function updateVariables(self) {
 	values.obs_slot_preset_active = activeSlotPreset ? activeSlotPreset.name || activeSlotPreset.id || '' : ''
 	for (const { slot, slug: s } of obsSlotEntries(obsSlots)) {
 		const pool = slot.poolId ? obsPoolsById.get(slot.poolId) : null
-		values[`obs_slot_${s}_active`] = slot.selectedSource || 'Hidden'
+		values[`obs_slot_${s}_active`] = slot.selectedSource || (slot.emptyMode === 'standby' ? 'Standby' : 'Hidden')
+		values[`obs_slot_${s}_mode`] = slot.selectedSource ? 'source' : slot.emptyMode === 'standby' ? 'standby' : 'hidden'
+		values[`obs_slot_${s}_standby_source`] = slot.standbySource || ''
 		values[`obs_slot_${s}_pool`] = pool ? pool.name || pool.id || '' : ''
 		values[`obs_slot_${s}_count`] = String((slot.sources || []).length)
 	}

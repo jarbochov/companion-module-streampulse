@@ -92,7 +92,7 @@ function sourceSlotChoices(state) {
 	for (const slot of state?.sourceSlots || []) {
 		choices.push({
 			id: `${slot.id}::`,
-			label: `${slot.name || slot.id} — (None / Hidden)${!slot.selectedSource ? ' (current)' : ''}`,
+			label: `${slot.name || slot.id} — (None / Hidden)${!slot.selectedSource && slot.emptyMode !== 'standby' ? ' (current)' : ''}`,
 		})
 		for (const source of slot.sources || []) {
 			choices.push({
@@ -109,7 +109,7 @@ function slotOnlyChoices(state) {
 	return slots.length
 		? slots.map((slot) => ({
 				id: slot.id,
-				label: slot.selectedSource ? `${slot.name || slot.id} (${slot.selectedSource})` : `${slot.name || slot.id} (Hidden)`,
+				label: `${slot.name || slot.id} (${slot.selectedSource || (slot.emptyMode === 'standby' ? 'Standby' : 'Hidden')})`,
 			}))
 		: [{ id: '', label: '(no source slots found)' }]
 }
@@ -504,6 +504,39 @@ module.exports = function (self, run) {
 							id: String(options.selection).slice(0, separator),
 							sourceName: String(options.selection).slice(separator + 2),
 						},
+					})
+				})(),
+		},
+		obs_layout_source_slot_mode: {
+			name: 'OBS Studio: Set Source Slot Hidden or Standby',
+			description:
+				'Hidden removes content and frame decoration. Standby keeps the border and shows its standby background or the slot standby source. Follow audio is muted; Always on audio stays untouched.',
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					choices: [
+						{ id: 'hidden', label: 'Hidden (content and frame)' },
+						{ id: 'standby', label: 'Standby (keep border)' },
+					],
+					default: 'hidden',
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.slot || !['hidden', 'standby'].includes(options.mode))
+						throw new Error('Select a slot and Hidden or Standby')
+					return self.api.request('/api/obs-layout/source-slots/select', {
+						method: 'POST',
+						body: { id: options.slot, sourceName: '', emptyMode: options.mode },
 					})
 				})(),
 		},
