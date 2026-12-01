@@ -139,6 +139,22 @@ function slotPresetChoices(state) {
 		: [{ id: '', label: '(no slot routing presets found)' }]
 }
 
+function framingPresetChoices(state) {
+	const presets = state?.framingPresets || []
+	return presets.length
+		? presets.map((p) => {
+				const cropTag =
+					p.cropLeft || p.cropRight || p.cropTop || p.cropBottom
+						? ` · Crop ${p.cropLeft || 0}/${p.cropRight || 0}/${p.cropTop || 0}/${p.cropBottom || 0}`
+						: ''
+				return {
+					id: p.id,
+					label: `${p.sourceName} — ${p.name} (${p.ratio || 'native'}${cropTag})`,
+				}
+			})
+		: [{ id: '', label: '(no framing presets found)' }]
+}
+
 function profileOptions(state, label, special, inactiveId = 'none') {
 	const choices = [...profileChoices(state), ...special]
 	return [
@@ -734,6 +750,90 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_framing_preset_apply: {
+			name: 'OBS Studio: Recall Source Framing / Crop preset',
+			description:
+				'Recall a saved per-source console or camera framing preset (asymmetric crop, aspect ratio, zoom & pan) via StreamPulse Aspect.',
+			options: [
+				{
+					id: 'preset',
+					type: 'dropdown',
+					label: 'Source Framing Preset',
+					choices: framingPresetChoices(self.state.obsLayout),
+					default: framingPresetChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'durationMs',
+					type: 'number',
+					label: 'Override morph duration ms (-1 = preset default)',
+					default: -1,
+					min: -1,
+					max: 3000,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.preset) throw new Error('Select a saved Source Framing preset first')
+					const body = { id: options.preset }
+					if (Number.isFinite(Number(options.durationMs)) && Number(options.durationMs) >= 0) {
+						body.durationMs = Number(options.durationMs)
+					}
+					return self.api.request('/api/obs-layout/framing-presets/apply', {
+						method: 'POST',
+						body,
+					})
+				})(),
+		},
+		obs_layout_auto_crop: {
+			name: 'OBS Studio: Auto-Crop black bars on source',
+			description:
+				'Scan a live OBS frame for asymmetric black bars (e.g. RetroTINK / retro console overscan) and apply via StreamPulse Aspect GPU filter or OBS placement crop.',
+			options: [
+				{
+					id: 'sourceName',
+					type: 'textinput',
+					label: 'OBS source name',
+					default: '',
+					useVariables: true,
+				},
+				{
+					id: 'resetFirst',
+					type: 'checkbox',
+					label: 'Reset existing crop before scanning (use when switching consoles)',
+					default: false,
+				},
+				{
+					id: 'threshold',
+					type: 'number',
+					label: 'Black threshold (1–80)',
+					default: 16,
+					min: 1,
+					max: 80,
+				},
+				{
+					id: 'savePreset',
+					type: 'textinput',
+					label: 'Also save as preset name (optional)',
+					default: '',
+					useVariables: true,
+				},
+			],
+			callback: async ({ options }) =>
+				run(async () => {
+					const sourceName = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+					if (!sourceName) throw new Error('OBS source name is required')
+					const savePreset = (await self.parseVariablesInString(String(options.savePreset || ''))).trim()
+					return self.api.request('/api/obs-layout/auto-crop', {
+						method: 'POST',
+						body: {
+							sourceName,
+							resetFirst: Boolean(options.resetFirst),
+							threshold: Number(options.threshold) || 16,
+							...(savePreset ? { savePreset } : {}),
+						},
+					})
+				})(),
+		},
 	}
 }
 
@@ -744,3 +844,4 @@ module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices
 module.exports.slotOnlyChoices = slotOnlyChoices
 module.exports.slotPresetChoices = slotPresetChoices
+module.exports.framingPresetChoices = framingPresetChoices

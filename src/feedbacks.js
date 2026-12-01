@@ -21,6 +21,7 @@ const {
 	sourceSlotChoices: obsSourceSlotChoices,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
+	framingPresetChoices: obsFramingPresetChoices,
 } = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
@@ -308,6 +309,34 @@ module.exports = async function (self) {
 						(slot.selectedSource || (slot.emptyMode || 'hidden') === (entry.emptyMode || 'hidden')),
 					)
 				})
+			},
+		},
+		obs_framing_preset_active: {
+			name: 'OBS Layout: Source framing preset active',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'preset',
+					type: 'dropdown',
+					label: 'Source Framing Preset',
+					choices: obsFramingPresetChoices(self.state.obsLayout),
+					default: obsFramingPresetChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.preset) return false
+				const preset = (self.state.obsLayout?.framingPresets || []).find((p) => p.id === options.preset)
+				if (!preset) return false
+				const cur = self.state.obsLayout?.sources?.[preset.sourceName]
+				if (!cur) return false
+				return (
+					(cur.ratio || 'native') === (preset.ratio || 'native') &&
+					(cur.cropLeft || 0) === (preset.cropLeft || 0) &&
+					(cur.cropRight || 0) === (preset.cropRight || 0) &&
+					(cur.cropTop || 0) === (preset.cropTop || 0) &&
+					(cur.cropBottom || 0) === (preset.cropBottom || 0)
+				)
 			},
 		},
 		speaker_visibility: {

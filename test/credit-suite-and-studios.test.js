@@ -529,3 +529,53 @@ test('Operator Runbooks, Multiplayer Bingo full parity, OBS Aspect, and Display 
 	const sig4 = choiceSignature(self.state)
 	assert.notEqual(sig4, sig3)
 })
+
+test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceSignature work cleanly', async () => {
+	const { self, requests } = createMock()
+	self.state.obsLayout.sources = {
+		'RetroTINK 4K': { ratio: 'native', cropLeft: 240, cropRight: 232, cropTop: 16, cropBottom: 8 },
+	}
+	self.state.obsLayout.framingPresets = [
+		{
+			id: 'fp-saturn',
+			sourceName: 'RetroTINK 4K',
+			name: 'Sega Saturn',
+			ratio: 'native',
+			cropLeft: 240,
+			cropRight: 232,
+			cropTop: 16,
+			cropBottom: 8,
+		},
+	]
+	defineActions(self)
+	defineFeedbacks(self)
+
+	assert.equal(self.feedbacks.obs_framing_preset_active.callback({ options: { preset: 'fp-saturn' } }), true)
+	const sigBefore = choiceSignature(self.state)
+	self.state.obsLayout.framingPresets.push({
+		id: 'fp-snes',
+		sourceName: 'RetroTINK 4K',
+		name: 'SNES',
+		ratio: 'native',
+		cropLeft: 220,
+		cropRight: 220,
+		cropTop: 8,
+		cropBottom: 8,
+	})
+	assert.notEqual(choiceSignature(self.state), sigBefore)
+
+	await self.actions.obs_layout_framing_preset_apply.callback({ options: { preset: 'fp-saturn', durationMs: 250 } })
+	await self.actions.obs_layout_auto_crop.callback({
+		options: { sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' },
+	})
+	assert.deepEqual(
+		requests.map((r) => [r.path, r.opts.body]),
+		[
+			['/api/obs-layout/framing-presets/apply', { id: 'fp-saturn', durationMs: 250 }],
+			[
+				'/api/obs-layout/auto-crop',
+				{ sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' },
+			],
+		],
+	)
+})

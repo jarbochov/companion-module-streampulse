@@ -199,6 +199,16 @@ function choiceSignature(state) {
 			preset.name,
 			(preset.assignments || []).map((a) => [a.slotId, a.sourceName, a.emptyMode]),
 		]),
+		(state.obsLayout?.framingPresets || []).map((p) => [
+			p.id,
+			p.sourceName,
+			p.name,
+			p.ratio,
+			p.cropLeft,
+			p.cropRight,
+			p.cropTop,
+			p.cropBottom,
+		]),
 		(state.obsSourceStates?.states || []).map((state) => [
 			state.id,
 			state.name,
