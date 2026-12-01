@@ -82,6 +82,8 @@ Per-runner finish, toggle, and reset use an explicit zero-based API index for th
 
 ### Speaker badges and OBS health
 
+StreamPulse's visual OBS Stage and Layers omit audio-only inputs. Audio inputs remain in OBS and Source Pool linked-audio controls; Companion slot audio routing, actions, feedback and variable IDs are unchanged. Visual backgrounds and browser/media sources are not treated as audio-only.
+
 - **Speaker Badge: update profile field** (`speaker_profile`) changes one field at a time: name, avatar (`avatarSrc`), handle, pronouns, call-in location, or call-in status label (`statusText`). Values accept Companion variables. Avatar values can be a public image URL or a StreamPulse media-library path; no upload or full-overlay replacement is needed. Empty values clear optional fields; StreamPulse supplies defaults for an empty name or status label.
 - **Speaker Badge: select OBS audio source** (`speaker_audio_source`) sets the exact OBS audio input name, for example `Mic/Aux` or a guest microphone source. The name accepts Companion variables. The OBS connection and Speaker Badges module must be enabled in StreamPulse; Scene Sync is optional.
 - **Speaker Badge: set or toggle visibility** (`speaker_visibility`) controls avatar, handle, pronouns, call-in mode or call-in location. These are detail flags, not whole-overlay visibility. Explicit show/hide sends booleans. Toggle reads the current server setting before changing it, so edits made in StreamPulse are respected. Every action sends a minimal PATCH to `/api/custom-overlays/:id/speakers`, preserving unrelated identity, audio, layout and styling fields.
