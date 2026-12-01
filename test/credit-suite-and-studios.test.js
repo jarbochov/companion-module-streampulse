@@ -441,6 +441,9 @@ test('Operator Runbooks, Multiplayer Bingo full parity, OBS Aspect, and Display 
 	await self.actions.obs_layout_aspect.callback({
 		options: { sourceName: 'Facecam', ratio: '9:16', durationMs: 600 },
 	})
+	await self.actions.obs_layout_aspect.callback({
+		options: { sourceName: 'Facecam', ratio: 'custom', customW: 3840, customH: 2160, durationMs: 0 },
+	})
 
 	// Display Library Bingo action
 	await self.actions.display_bingo_control.callback({
@@ -495,6 +498,10 @@ test('Operator Runbooks, Multiplayer Bingo full parity, OBS Aspect, and Display 
 			['/api/multiplayer-bingo/dismiss', { prompt: 1 }],
 			['/api/obs-layout/aspect', { sourceName: 'Facecam', action: 'cycle', durationMs: 450 }],
 			['/api/obs-layout/aspect', { sourceName: 'Facecam', action: 'set', ratio: '9:16', durationMs: 600 }],
+			[
+				'/api/obs-layout/aspect',
+				{ sourceName: 'Facecam', action: 'set', ratio: 'custom', customW: 3840, customH: 2160, durationMs: 0 },
+			],
 			['/api/variable-displays/disp-bingo-1/bingo/toggle', { cell: 4, stamped: true }],
 			['/api/variable-displays/disp-bingo-1/bingo/toggle', { cell: 4 }],
 			['/api/variable-displays/disp-bingo-1/bingo/shuffle', undefined],

@@ -128,7 +128,7 @@ function slotPresetChoices(state) {
 							.slice(0, 3)
 							.map(
 								(a) =>
-									`${slotNameById.get(a.slotId) || a.slotId}: ${a.sourceName || (a.emptyMode === 'standby' ? 'Standby' : 'Hidden')}`
+									`${slotNameById.get(a.slotId) || a.slotId}: ${a.sourceName || (a.emptyMode === 'standby' ? 'Standby' : 'Hidden')}`,
 							)
 							.join(', ') + (assignments.length > 3 ? ', …' : '')
 				return {
@@ -670,8 +670,27 @@ module.exports = function (self, run) {
 						{ id: '4:5', label: '4:5 (Portrait)' },
 						{ id: '9:16', label: '9:16 (Vertical)' },
 						{ id: '21:9', label: '21:9 (Ultrawide)' },
+						{ id: 'custom', label: 'Custom' },
 					],
 					default: 'cycle',
+				},
+				{
+					id: 'customW',
+					type: 'number',
+					label: 'Custom width',
+					default: 16,
+					min: 1,
+					max: 8192,
+					isVisible: (options) => options.ratio === 'custom',
+				},
+				{
+					id: 'customH',
+					type: 'number',
+					label: 'Custom height',
+					default: 9,
+					min: 1,
+					max: 8192,
+					isVisible: (options) => options.ratio === 'custom',
 				},
 				{
 					id: 'durationMs',
@@ -687,9 +706,24 @@ module.exports = function (self, run) {
 					const sourceName = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
 					if (!sourceName) throw new Error('OBS source name is required')
 					const ratio = String(options.ratio || 'cycle')
+					const customW = Number(options.customW ?? 16)
+					const customH = Number(options.customH ?? 9)
+					if (
+						ratio === 'custom' &&
+						(!Number.isFinite(customW) ||
+							!Number.isFinite(customH) ||
+							customW < 1 ||
+							customW > 8192 ||
+							customH < 1 ||
+							customH > 8192 ||
+							customW / customH < 0.1)
+					) {
+						throw new Error('Custom width and height must be 1–8192, with width / height at least 0.1')
+					}
 					const body = {
 						sourceName,
 						...(ratio === 'cycle' ? { action: 'cycle' } : { action: 'set', ratio }),
+						...(ratio === 'custom' ? { customW, customH } : {}),
 					}
 					if (Number.isFinite(Number(options.durationMs))) {
 						body.durationMs = Math.max(0, Number(options.durationMs))
