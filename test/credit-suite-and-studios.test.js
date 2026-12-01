@@ -280,9 +280,27 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 	assert.equal(self.feedbacks.operator_profile_active.callback({ options: { profile: 'op-live' } }), true)
 	assert.equal(self.feedbacks.multiplayer_bingo_locked.callback(), false)
 	assert.equal(self.feedbacks.multiplayer_bingo_hidden.callback(), false)
+	assert.equal(
+		self.feedbacks.obs_source_slot_active.callback({ options: { selection: 'slot-camera::4K Camera' } }),
+		false,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_slot_active.callback({
+			options: { selection: `slot-camera::${self.state.obsLayout.sourceSlots[0].selectedSource}` },
+		}),
+		true,
+	)
+	assert.ok(
+		self.actions.obs_layout_source_slot.options[0].choices.some((c) => c.id === 'slot-camera::'),
+		'should offer (None / Hidden) choice for source slots',
+	)
 
 	await self.actions.obs_layout_apply.callback({ options: { layout: 'layout-main', durationMs: 650 } })
 	await self.actions.obs_layout_source_slot.callback({ options: { selection: 'slot-camera::4K Camera' } })
+	await self.actions.obs_layout_source_slot.callback({ options: { selection: 'slot-camera::' } })
+	await self.actions.obs_layout_source_slot_cycle.callback({
+		options: { slot: 'slot-camera', dir: 'next', includeHidden: true },
+	})
 	await self.actions.operator_profile_select.callback({ options: { profile: 'op-intermission', customTarget: '' } })
 	await self.actions.multiplayer_bingo_flags.callback({ options: { field: 'locked', mode: 'toggle' } })
 	await self.actions.multiplayer_bingo_focus.callback({ options: { card: 'card-2', toggle: true } })
@@ -295,6 +313,8 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 		[
 			['/api/obs-layout/layouts/apply', { id: 'layout-main', durationMs: 650 }],
 			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '4K Camera' }],
+			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '' }],
+			['/api/obs-layout/source-slots/cycle', { id: 'slot-camera', dir: 'next', includeHidden: true }],
 			['/api/operator/profile/select', { id: 'op-intermission' }],
 			['/api/multiplayer-bingo/flags', { locked: true }],
 			['/api/multiplayer-bingo/focus', { card: 'card-2', toggle: true }],

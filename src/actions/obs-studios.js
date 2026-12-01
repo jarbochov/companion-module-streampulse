@@ -90,6 +90,10 @@ function layoutChoices(state) {
 function sourceSlotChoices(state) {
 	const choices = []
 	for (const slot of state?.sourceSlots || []) {
+		choices.push({
+			id: `${slot.id}::`,
+			label: `${slot.name || slot.id} — (None / Hidden)${!slot.selectedSource ? ' (current)' : ''}`,
+		})
 		for (const source of slot.sources || []) {
 			choices.push({
 				id: `${slot.id}::${source.sourceName}`,
@@ -98,6 +102,16 @@ function sourceSlotChoices(state) {
 		}
 	}
 	return choices.length ? choices : [{ id: '', label: '(no source slots found)' }]
+}
+
+function slotOnlyChoices(state) {
+	const slots = state?.sourceSlots || []
+	return slots.length
+		? slots.map((slot) => ({
+				id: slot.id,
+				label: slot.selectedSource ? `${slot.name || slot.id} (${slot.selectedSource})` : `${slot.name || slot.id} (Hidden)`,
+			}))
+		: [{ id: '', label: '(no source slots found)' }]
 }
 
 function profileOptions(state, label, special, inactiveId = 'none') {
@@ -471,6 +485,48 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_source_slot_cycle: {
+			name: 'OBS Studio: Cycle Source Slot active input',
+			description:
+				'Advance or reverse to the next/previous allowed input inside an OBS Layout Studio Source Slot (respecting pool Swap/Exclusive & linked audio rules).',
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'dir',
+					type: 'dropdown',
+					label: 'Direction',
+					choices: [
+						{ id: 'next', label: 'Next Input' },
+						{ id: 'prev', label: 'Previous Input' },
+					],
+					default: 'next',
+				},
+				{
+					id: 'includeHidden',
+					type: 'checkbox',
+					label: 'Include (None / Hidden) in cycle',
+					default: false,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.slot) throw new Error('Select a configured Source Slot first')
+					return self.api.request('/api/obs-layout/source-slots/cycle', {
+						method: 'POST',
+						body: {
+							id: options.slot,
+							dir: options.dir === 'prev' ? 'prev' : 'next',
+							includeHidden: Boolean(options.includeHidden),
+						},
+					})
+				})(),
+		},
 		obs_layout_aspect: {
 			name: 'OBS Studio: Morph or cycle source aspect ratio',
 			description:
@@ -533,3 +589,4 @@ module.exports.profileChoices = profileChoices
 module.exports.sourceChoices = sourceChoices
 module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices
+module.exports.sourceSlotChoices = sourceSlotChoices

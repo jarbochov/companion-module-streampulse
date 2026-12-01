@@ -44,6 +44,10 @@ function jobsFor(api, groups, wanted = []) {
 	add('live', async () => ({ pollTournament: (await api.tournament(true)).tournament || null }))
 	add('live', async () => ({ chatActivity: await api.chatActivity() }))
 	add('live', async () => ({ obsSourceStates: await api.sourceStates().catch(() => null) }))
+	add('live', async () => {
+		const data = await api.request('/api/obs-layout/source-slots').catch(() => null)
+		return data ? { obsSourceSlots: data } : {}
+	})
 	if (wanted.length) add('live', async () => ({ placeholders: await api.placeholders() }))
 	add('discovery', async () => ({ overlayList: await api.overlays() }))
 	add('discovery', async () => ({ communityInsights: await api.communityInsightsStatus().catch(() => null) }))

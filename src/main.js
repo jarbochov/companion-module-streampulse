@@ -162,6 +162,13 @@ class ModuleInstance extends InstanceBase {
 			this.state[key] = value
 			this.revisions[key] = (this.revisions[key] || 0) + 1
 		}
+		if (patch.obsSourceSlots && !patch.obsLayout) {
+			this.state.obsLayout = {
+				...(this.state.obsLayout || {}),
+				sourceSlots: patch.obsSourceSlots.sourceSlots || [],
+				sourcePools: patch.obsSourceSlots.sourcePools || [],
+			}
+		}
 		if ('chatActivity' in patch && this.state.chatActivity) {
 			const chat = this.state.chatActivity
 			this.state.chatEnabled = chat.enabled

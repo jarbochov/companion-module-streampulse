@@ -18,6 +18,7 @@ const { setOption } = require('./variable-sets')
 const {
 	profileChoices: obsProfileChoices,
 	sourceChoices: obsSourceChoices,
+	sourceSlotChoices: obsSourceSlotChoices,
 } = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
@@ -227,6 +228,31 @@ module.exports = async function (self) {
 			],
 			callback: ({ options }) =>
 				self.state.online !== false && !!options.profile && self.state.obsPatterns?.activeProfileId === options.profile,
+		},
+		obs_source_slot_active: {
+			name: 'OBS Layout: Source Slot active input',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'selection',
+					type: 'dropdown',
+					label: 'Slot / Input',
+					choices: obsSourceSlotChoices(self.state.obsLayout),
+					default: obsSourceSlotChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false) return false
+				const raw = String(options.selection || '')
+				const separator = raw.indexOf('::')
+				if (separator < 1) return false
+				const slotId = raw.slice(0, separator)
+				const sourceName = raw.slice(separator + 2)
+				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === slotId)
+				if (!slot) return false
+				return String(slot.selectedSource || '') === sourceName
+			},
 		},
 		speaker_visibility: {
 			name: 'Speaker Badge: detail visible / enabled',
