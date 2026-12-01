@@ -87,6 +87,19 @@ function layoutChoices(state) {
 		: [{ id: '', label: '(no layouts found)' }]
 }
 
+function sourceSlotChoices(state) {
+	const choices = []
+	for (const slot of state?.sourceSlots || []) {
+		for (const source of slot.sources || []) {
+			choices.push({
+				id: `${slot.id}::${source.sourceName}`,
+				label: `${slot.name || slot.id} — ${source.sourceName}${slot.selectedSource === source.sourceName ? ' (current)' : ''}`,
+			})
+		}
+	}
+	return choices.length ? choices : [{ id: '', label: '(no source slots found)' }]
+}
+
 function profileOptions(state, label, special, inactiveId = 'none') {
 	const choices = [...profileChoices(state), ...special]
 	return [
@@ -429,6 +442,32 @@ module.exports = function (self, run) {
 					return self.api.request('/api/obs-layout/layouts/apply', {
 						method: 'POST',
 						body,
+					})
+				})(),
+		},
+		obs_layout_source_slot: {
+			name: 'OBS Studio: Select layout source slot input',
+			description:
+				'Switch the active input inside an OBS Layout Studio Source Slot. The slot outer transform, border, layout motion and Source State identity remain unchanged.',
+			options: [
+				{
+					id: 'selection',
+					type: 'dropdown',
+					label: 'Slot / Input',
+					choices: sourceSlotChoices(self.state.obsLayout),
+					default: sourceSlotChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					const separator = String(options.selection || '').indexOf('::')
+					if (separator < 1) throw new Error('Select a configured Source Slot input first')
+					return self.api.request('/api/obs-layout/source-slots/select', {
+						method: 'POST',
+						body: {
+							id: String(options.selection).slice(0, separator),
+							sourceName: String(options.selection).slice(separator + 2),
+						},
 					})
 				})(),
 		},

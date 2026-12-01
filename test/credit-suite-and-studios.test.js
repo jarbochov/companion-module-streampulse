@@ -29,6 +29,15 @@ function createMock() {
 			chatChoices: [],
 			obsLayout: {
 				layouts: [{ id: 'layout-main', name: 'Main Cam Focus', sceneName: 'Gaming' }],
+				sourceSlots: [
+					{
+						id: 'slot-camera',
+						name: 'Camera',
+						sceneName: 'Gaming',
+						selectedSource: 'Facecam',
+						sources: [{ sourceName: 'Facecam' }, { sourceName: '4K Camera' }],
+					},
+				],
 			},
 			creditSuite: {
 				enabled: true,
@@ -259,6 +268,7 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 	updateVariables(self)
 
 	assert.equal(self.variableValues.obs_layout_count, '1')
+	assert.equal(self.variableValues.obs_source_slots_count, '1')
 	assert.equal(self.variableValues.operator_profile_id, 'op-live')
 	assert.equal(self.variableValues.operator_profile, 'Live Show')
 	assert.equal(self.variableValues.multiplayer_bingo_players, '2')
@@ -272,6 +282,7 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 	assert.equal(self.feedbacks.multiplayer_bingo_hidden.callback(), false)
 
 	await self.actions.obs_layout_apply.callback({ options: { layout: 'layout-main', durationMs: 650 } })
+	await self.actions.obs_layout_source_slot.callback({ options: { selection: 'slot-camera::4K Camera' } })
 	await self.actions.operator_profile_select.callback({ options: { profile: 'op-intermission', customTarget: '' } })
 	await self.actions.multiplayer_bingo_flags.callback({ options: { field: 'locked', mode: 'toggle' } })
 	await self.actions.multiplayer_bingo_focus.callback({ options: { card: 'card-2', toggle: true } })
@@ -283,6 +294,7 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 		requests.map((r) => [r.path, r.opts.body]),
 		[
 			['/api/obs-layout/layouts/apply', { id: 'layout-main', durationMs: 650 }],
+			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '4K Camera' }],
 			['/api/operator/profile/select', { id: 'op-intermission' }],
 			['/api/multiplayer-bingo/flags', { locked: true }],
 			['/api/multiplayer-bingo/focus', { card: 'card-2', toggle: true }],
