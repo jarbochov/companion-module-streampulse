@@ -114,6 +114,28 @@ function slotOnlyChoices(state) {
 		: [{ id: '', label: '(no source slots found)' }]
 }
 
+function slotPresetChoices(state) {
+	const presets = state?.sourceSlotPresets || []
+	const slotNameById = new Map((state?.sourceSlots || []).map((s) => [s.id, s.name || s.id]))
+	return presets.length
+		? presets.map((preset) => {
+				const assignments = Array.isArray(preset.assignments) ? preset.assignments : []
+				const base = preset.name || preset.id
+				const count = `${assignments.length} slot${assignments.length === 1 ? '' : 's'}`
+				const detail = preset.description
+					? preset.description
+					: assignments
+							.slice(0, 3)
+							.map((a) => `${slotNameById.get(a.slotId) || a.slotId}: ${a.sourceName || 'Hidden'}`)
+							.join(', ') + (assignments.length > 3 ? ', …' : '')
+				return {
+					id: preset.id,
+					label: detail ? `${base} [${count} · ${detail}]` : `${base} [${count}]`,
+				}
+			})
+		: [{ id: '', label: '(no slot routing presets found)' }]
+}
+
 function profileOptions(state, label, special, inactiveId = 'none') {
 	const choices = [...profileChoices(state), ...special]
 	return [
@@ -527,6 +549,59 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_source_slot_swap: {
+			name: 'OBS Studio: Swap two Source Slots',
+			description: 'Swap the active inputs between Slot A and Slot B directly (reconciles linked audio once).',
+			options: [
+				{
+					id: 'slotA',
+					type: 'dropdown',
+					label: 'Slot A',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'slotB',
+					type: 'dropdown',
+					label: 'Slot B',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: (slotOnlyChoices(self.state.obsLayout)[1] || slotOnlyChoices(self.state.obsLayout)[0]).id,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.slotA || !options.slotB) throw new Error('Select two configured Source Slots to swap')
+					if (options.slotA === options.slotB) throw new Error('Select two different Source Slots to swap')
+					return self.api.request('/api/obs-layout/source-slots/swap', {
+						method: 'POST',
+						body: {
+							slotA: options.slotA,
+							slotB: options.slotB,
+						},
+					})
+				})(),
+		},
+		obs_layout_slot_preset_apply: {
+			name: 'OBS Studio: Recall Source Slot routing preset',
+			description: 'Apply a saved multi-slot routing preset (matrix snapshot) across OBS Source Slots in one action.',
+			options: [
+				{
+					id: 'preset',
+					type: 'dropdown',
+					label: 'Slot Routing Preset',
+					choices: slotPresetChoices(self.state.obsLayout),
+					default: slotPresetChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.preset) throw new Error('Select a saved Source Slot routing preset first')
+					return self.api.request('/api/obs-layout/source-slot-presets/apply', {
+						method: 'POST',
+						body: { id: options.preset },
+					})
+				})(),
+		},
 		obs_layout_aspect: {
 			name: 'OBS Studio: Morph or cycle source aspect ratio',
 			description:
@@ -590,3 +665,5 @@ module.exports.sourceChoices = sourceChoices
 module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices
+module.exports.slotOnlyChoices = slotOnlyChoices
+module.exports.slotPresetChoices = slotPresetChoices

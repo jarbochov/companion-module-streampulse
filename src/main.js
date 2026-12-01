@@ -167,6 +167,7 @@ class ModuleInstance extends InstanceBase {
 				...(this.state.obsLayout || {}),
 				sourceSlots: patch.obsSourceSlots.sourceSlots || [],
 				sourcePools: patch.obsSourceSlots.sourcePools || [],
+				sourceSlotPresets: patch.obsSourceSlots.sourceSlotPresets ?? this.state.obsLayout?.sourceSlotPresets ?? [],
 			}
 		}
 		if ('chatActivity' in patch && this.state.chatActivity) {

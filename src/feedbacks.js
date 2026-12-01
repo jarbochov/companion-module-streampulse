@@ -19,6 +19,7 @@ const {
 	profileChoices: obsProfileChoices,
 	sourceChoices: obsSourceChoices,
 	sourceSlotChoices: obsSourceSlotChoices,
+	slotPresetChoices: obsSlotPresetChoices,
 } = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
@@ -252,6 +253,31 @@ module.exports = async function (self) {
 				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === slotId)
 				if (!slot) return false
 				return String(slot.selectedSource || '') === sourceName
+			},
+		},
+		obs_slot_preset_active: {
+			name: 'OBS Layout: Slot routing preset active',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'preset',
+					type: 'dropdown',
+					label: 'Slot Routing Preset',
+					choices: obsSlotPresetChoices(self.state.obsLayout),
+					default: obsSlotPresetChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.preset) return false
+				const preset = (self.state.obsLayout?.sourceSlotPresets || []).find((p) => p.id === options.preset)
+				const assignments = Array.isArray(preset?.assignments) ? preset.assignments : []
+				if (!assignments.length) return false
+				const slots = self.state.obsLayout?.sourceSlots || []
+				return assignments.every((entry) => {
+					const slot = slots.find((s) => s.id === entry.slotId)
+					return Boolean(slot && String(slot.selectedSource || '') === String(entry.sourceName || ''))
+				})
 			},
 		},
 		speaker_visibility: {

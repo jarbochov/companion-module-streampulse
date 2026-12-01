@@ -58,6 +58,8 @@ const STATIC_VARS = {
 	obs_layout_count: 'OBS Layout Studio: saved scene layouts',
 	obs_source_slots_count: 'OBS Layout Studio: configured source slots',
 	obs_source_pools_count: 'OBS Layout Studio: configured source pools',
+	obs_slot_presets_count: 'OBS Layout Studio: saved slot routing presets',
+	obs_slot_preset_active: 'OBS Layout Studio: active matching slot routing preset',
 	obs_source_states_enabled: 'OBS Layout source states enabled (yes / no / unavailable)',
 	obs_source_states_obs_connected: 'OBS Layout source states OBS connected (yes / no / unavailable)',
 	obs_source_states_count: 'OBS Layout: saved source states',
@@ -247,6 +249,19 @@ const hms = (ms) => {
 }
 const clockTime = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')
 
+const obsSlotShape = (slots) => JSON.stringify((slots || []).map((slot) => [slot.id, slot.name || slot.id]))
+
+function obsSlotEntries(slots) {
+	const seen = new Set()
+	return (slots || []).map((slot) => {
+		const base = slug(slot.name || slot.id) || slug(slot.id)
+		let s = base
+		if (seen.has(s)) s = `${base}_${slug(slot.id)}`
+		seen.add(s)
+		return { slot, slug: s }
+	})
+}
+
 function defineVariables(self) {
 	const defs = {}
 	for (const [id, name] of Object.entries(STATIC_VARS)) defs[id] = { name }
@@ -286,6 +301,13 @@ function defineVariables(self) {
 	}
 	self.variableSetShape = setShape(self.state.variableSets)
 	self.customVariableShape = JSON.stringify((self.state.status?.customVars || []).map((v) => [v.name, v.key || v.name]))
+	for (const { slot, slug: s } of obsSlotEntries(self.state.obsLayout?.sourceSlots)) {
+		const label = slot.name || slot.id
+		defs[`obs_slot_${s}_active`] = { name: `OBS Slot ${label}: active input` }
+		defs[`obs_slot_${s}_pool`] = { name: `OBS Slot ${label}: linked pool` }
+		defs[`obs_slot_${s}_count`] = { name: `OBS Slot ${label}: input count` }
+	}
+	self.obsSlotShape = obsSlotShape(self.state.obsLayout?.sourceSlots)
 	for (const speaker of self.state.speakers || []) {
 		const prefix = speakerVariablePrefix(speaker)
 		const label = `Speaker ${speaker.overlayName || speaker.overlayId} / ${speaker.name || speaker.elementId}`
@@ -652,9 +674,30 @@ function updateVariables(self) {
 			? Math.min(100, Math.round((csTime / csDur) * 100))
 			: 0
 	const csSpeed = Number(csTransport.speedRate) || 1
+	const obsSlots = self.state.obsLayout?.sourceSlots || []
+	const obsPools = self.state.obsLayout?.sourcePools || []
+	const obsSlotPresets = self.state.obsLayout?.sourceSlotPresets || []
+	const obsSlotsById = new Map(obsSlots.map((slot) => [slot.id, slot]))
+	const obsPoolsById = new Map(obsPools.map((pool) => [pool.id, pool]))
+	const activeSlotPreset = obsSlotPresets.find((preset) => {
+		const assignments = Array.isArray(preset?.assignments) ? preset.assignments : []
+		if (!assignments.length) return false
+		return assignments.every((entry) => {
+			const slot = obsSlotsById.get(entry.slotId)
+			return Boolean(slot && String(slot.selectedSource || '') === String(entry.sourceName || ''))
+		})
+	})
 	values.obs_layout_count = String((self.state.obsLayout?.layouts || []).length)
-	values.obs_source_slots_count = String((self.state.obsLayout?.sourceSlots || []).length)
-	values.obs_source_pools_count = String((self.state.obsLayout?.sourcePools || []).length)
+	values.obs_source_slots_count = String(obsSlots.length)
+	values.obs_source_pools_count = String(obsPools.length)
+	values.obs_slot_presets_count = String(obsSlotPresets.length)
+	values.obs_slot_preset_active = activeSlotPreset ? activeSlotPreset.name || activeSlotPreset.id || '' : ''
+	for (const { slot, slug: s } of obsSlotEntries(obsSlots)) {
+		const pool = slot.poolId ? obsPoolsById.get(slot.poolId) : null
+		values[`obs_slot_${s}_active`] = slot.selectedSource || 'Hidden'
+		values[`obs_slot_${s}_pool`] = pool ? pool.name || pool.id || '' : ''
+		values[`obs_slot_${s}_count`] = String((slot.sources || []).length)
+	}
 	const sourceStates = self.state.online === false ? null : self.state.obsSourceStates
 	values.obs_source_states_enabled = sourceStates ? yn(sourceStates.enabled) : 'unavailable'
 	values.obs_source_states_obs_connected = sourceStates ? yn(sourceStates.obsConnected) : 'unavailable'
@@ -715,7 +758,8 @@ function updateVariables(self) {
 	if (
 		keys !== self.valueKeys ||
 		setShape(self.state.variableSets) !== self.variableSetShape ||
-		customVariableShape !== self.customVariableShape
+		customVariableShape !== self.customVariableShape ||
+		obsSlotShape(self.state.obsLayout?.sourceSlots) !== self.obsSlotShape
 	) {
 		self.valueKeys = keys
 		defineVariables(self)

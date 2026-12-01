@@ -192,6 +192,11 @@ function choiceSignature(state) {
 			slot.selectedSource,
 			(slot.sources || []).map((source) => source.sourceName),
 		]),
+		(state.obsLayout?.sourceSlotPresets || []).map((preset) => [
+			preset.id,
+			preset.name,
+			(preset.assignments || []).map((a) => [a.slotId, a.sourceName]),
+		]),
 		(state.obsSourceStates?.states || []).map((state) => [
 			state.id,
 			state.name,
