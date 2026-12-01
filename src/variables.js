@@ -57,6 +57,7 @@ const STATIC_VARS = {
 	obs_pattern_profile: 'OBS Pattern: active default profile name',
 	obs_layout_count: 'OBS Layout Studio: saved scene layouts',
 	obs_source_slots_count: 'OBS Layout Studio: configured source slots',
+	obs_source_pools_count: 'OBS Layout Studio: configured source pools',
 	obs_source_states_enabled: 'OBS Layout source states enabled (yes / no / unavailable)',
 	obs_source_states_obs_connected: 'OBS Layout source states OBS connected (yes / no / unavailable)',
 	obs_source_states_count: 'OBS Layout: saved source states',
@@ -653,6 +654,7 @@ function updateVariables(self) {
 	const csSpeed = Number(csTransport.speedRate) || 1
 	values.obs_layout_count = String((self.state.obsLayout?.layouts || []).length)
 	values.obs_source_slots_count = String((self.state.obsLayout?.sourceSlots || []).length)
+	values.obs_source_pools_count = String((self.state.obsLayout?.sourcePools || []).length)
 	const sourceStates = self.state.online === false ? null : self.state.obsSourceStates
 	values.obs_source_states_enabled = sourceStates ? yn(sourceStates.enabled) : 'unavailable'
 	values.obs_source_states_obs_connected = sourceStates ? yn(sourceStates.obsConnected) : 'unavailable'

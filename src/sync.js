@@ -174,10 +174,16 @@ function choiceSignature(state) {
 			]),
 		]),
 		(state.obsLayout?.layouts || []).map((layout) => [layout.id, layout.name, layout.sceneName]),
+		(state.obsLayout?.sourcePools || []).map((pool) => [
+			pool.id,
+			pool.name,
+			pool.conflictMode,
+			(pool.sources || []).map((source) => source.sourceName),
+		]),
 		(state.obsLayout?.sourceSlots || []).map((slot) => [
 			slot.id,
 			slot.name,
-			slot.sceneName,
+			slot.poolId,
 			slot.slotScene,
 			slot.selectedSource,
 			(slot.sources || []).map((source) => source.sourceName),
