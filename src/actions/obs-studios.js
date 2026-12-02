@@ -147,9 +147,12 @@ function framingPresetChoices(state) {
 					p.cropLeft || p.cropRight || p.cropTop || p.cropBottom
 						? ` · Crop ${p.cropLeft || 0}/${p.cropRight || 0}/${p.cropTop || 0}/${p.cropBottom || 0}`
 						: ''
+				const rotTag = p.rotation ? ` · ${p.rotation}°` : ''
+				const flipTag = p.flipH || p.flipV ? ` · Flip ${[p.flipH ? 'H' : '', p.flipV ? 'V' : ''].filter(Boolean).join('/')}` : ''
+				const prefix = p.sourceName ? `${p.sourceName} — ` : 'Global — '
 				return {
 					id: p.id,
-					label: `${p.sourceName} — ${p.name} (${p.ratio || 'native'}${cropTag})`,
+					label: `${prefix}${p.name} (${p.ratio || 'native'}${cropTag}${rotTag}${flipTag})`,
 				}
 			})
 		: [{ id: '', label: '(no framing presets found)' }]
@@ -709,6 +712,41 @@ module.exports = function (self, run) {
 					isVisible: (options) => options.ratio === 'custom',
 				},
 				{
+					id: 'rotation',
+					type: 'dropdown',
+					label: 'GPU Rotation (TATE / upside-down, upstream of border)',
+					choices: [
+						{ id: 'keep', label: 'Keep current' },
+						{ id: '0', label: '0° (Normal)' },
+						{ id: '90', label: '90° CW (TATE CW)' },
+						{ id: '180', label: '180° (Upside-down)' },
+						{ id: '270', label: '270° (TATE CCW)' },
+					],
+					default: 'keep',
+				},
+				{
+					id: 'flipH',
+					type: 'dropdown',
+					label: 'Flip Horizontal',
+					choices: [
+						{ id: 'keep', label: 'Keep current' },
+						{ id: '1', label: 'On (Mirror H)' },
+						{ id: '0', label: 'Off' },
+					],
+					default: 'keep',
+				},
+				{
+					id: 'flipV',
+					type: 'dropdown',
+					label: 'Flip Vertical',
+					choices: [
+						{ id: 'keep', label: 'Keep current' },
+						{ id: '1', label: 'On (Flip V)' },
+						{ id: '0', label: 'Off' },
+					],
+					default: 'keep',
+				},
+				{
 					id: 'durationMs',
 					type: 'number',
 					label: 'Transition duration (ms)',
@@ -740,6 +778,9 @@ module.exports = function (self, run) {
 						sourceName,
 						...(ratio === 'cycle' ? { action: 'cycle' } : { action: 'set', ratio }),
 						...(ratio === 'custom' ? { customW, customH } : {}),
+						...(options.rotation && options.rotation !== 'keep' ? { rotation: Number(options.rotation) } : {}),
+						...(options.flipH && options.flipH !== 'keep' ? { flipH: options.flipH === '1' } : {}),
+						...(options.flipV && options.flipV !== 'keep' ? { flipV: options.flipV === '1' } : {}),
 					}
 					if (Number.isFinite(Number(options.durationMs))) {
 						body.durationMs = Math.max(0, Number(options.durationMs))
@@ -751,16 +792,23 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_framing_preset_apply: {
-			name: 'OBS Studio: Recall Source Framing / Crop preset',
+			name: 'OBS Studio: Recall Framing / Crop / TATE preset',
 			description:
-				'Recall a saved per-source console or camera framing preset (asymmetric crop, aspect ratio, zoom & pan) via StreamPulse Aspect.',
+				'Recall a saved Framing Preset (asymmetric crop, 0°/90°/180°/270° TATE rotation, Flip H/V, aspect ratio, zoom & pan) on its default source or any target OBS source.',
 			options: [
 				{
 					id: 'preset',
 					type: 'dropdown',
-					label: 'Source Framing Preset',
+					label: 'Framing Preset',
 					choices: framingPresetChoices(self.state.obsLayout),
 					default: framingPresetChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'sourceName',
+					type: 'textinput',
+					label: 'Target OBS source override (optional; blank = preset default)',
+					default: '',
+					useVariables: true,
 				},
 				{
 					id: 'durationMs',
@@ -772,9 +820,13 @@ module.exports = function (self, run) {
 				},
 			],
 			callback: async ({ options }) =>
-				run(() => {
-					if (!options.preset) throw new Error('Select a saved Source Framing preset first')
-					const body = { id: options.preset }
+				run(async () => {
+					if (!options.preset) throw new Error('Select a saved Framing preset first')
+					const sourceOverride = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+					const body = {
+						id: options.preset,
+						...(sourceOverride ? { sourceName: sourceOverride } : {}),
+					}
 					if (Number.isFinite(Number(options.durationMs)) && Number(options.durationMs) >= 0) {
 						body.durationMs = Number(options.durationMs)
 					}

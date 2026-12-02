@@ -312,30 +312,41 @@ module.exports = async function (self) {
 			},
 		},
 		obs_framing_preset_active: {
-			name: 'OBS Layout: Source framing preset active',
+			name: 'OBS Layout: Framing preset active',
 			type: 'boolean',
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [
 				{
 					id: 'preset',
 					type: 'dropdown',
-					label: 'Source Framing Preset',
+					label: 'Framing Preset',
 					choices: obsFramingPresetChoices(self.state.obsLayout),
 					default: obsFramingPresetChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'sourceName',
+					type: 'textinput',
+					label: 'Target OBS source override (optional; blank = preset default)',
+					default: '',
 				},
 			],
 			callback: ({ options }) => {
 				if (self.state.online === false || !options.preset) return false
 				const preset = (self.state.obsLayout?.framingPresets || []).find((p) => p.id === options.preset)
 				if (!preset) return false
-				const cur = self.state.obsLayout?.sources?.[preset.sourceName]
+				const targetSource = String(options.sourceName || '').trim() || preset.sourceName
+				if (!targetSource) return false
+				const cur = self.state.obsLayout?.sources?.[targetSource]
 				if (!cur) return false
 				return (
 					(cur.ratio || 'native') === (preset.ratio || 'native') &&
 					(cur.cropLeft || 0) === (preset.cropLeft || 0) &&
 					(cur.cropRight || 0) === (preset.cropRight || 0) &&
 					(cur.cropTop || 0) === (preset.cropTop || 0) &&
-					(cur.cropBottom || 0) === (preset.cropBottom || 0)
+					(cur.cropBottom || 0) === (preset.cropBottom || 0) &&
+					(cur.rotation || 0) === (preset.rotation || 0) &&
+					Boolean(cur.flipH) === Boolean(preset.flipH) &&
+					Boolean(cur.flipV) === Boolean(preset.flipV)
 				)
 			},
 		},
