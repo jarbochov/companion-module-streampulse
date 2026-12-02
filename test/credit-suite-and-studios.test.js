@@ -565,6 +565,9 @@ test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceS
 	assert.notEqual(choiceSignature(self.state), sigBefore)
 
 	await self.actions.obs_layout_framing_preset_apply.callback({ options: { preset: 'fp-saturn', durationMs: 250 } })
+	await self.actions.obs_layout_framing_preset_apply.callback({
+		options: { preset: 'fp-saturn', durationMs: -1, replaceCrop: true },
+	})
 	await self.actions.obs_layout_auto_crop.callback({
 		options: { sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' },
 	})
@@ -572,6 +575,7 @@ test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceS
 		requests.map((r) => [r.path, r.opts.body]),
 		[
 			['/api/obs-layout/framing-presets/apply', { id: 'fp-saturn', durationMs: 250 }],
+			['/api/obs-layout/framing-presets/apply', { id: 'fp-saturn', replaceCrop: true }],
 			[
 				'/api/obs-layout/auto-crop',
 				{ sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' },

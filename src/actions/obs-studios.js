@@ -818,6 +818,12 @@ module.exports = function (self, run) {
 					min: -1,
 					max: 3000,
 				},
+				{
+					id: 'replaceCrop',
+					type: 'checkbox',
+					label: 'Allow replacement of existing native OBS crop',
+					default: false,
+				},
 			],
 			callback: async ({ options }) =>
 				run(async () => {
@@ -826,6 +832,7 @@ module.exports = function (self, run) {
 					const body = {
 						id: options.preset,
 						...(sourceOverride ? { sourceName: sourceOverride } : {}),
+						...(options.replaceCrop === true ? { replaceCrop: true } : {}),
 					}
 					if (Number.isFinite(Number(options.durationMs)) && Number(options.durationMs) >= 0) {
 						body.durationMs = Number(options.durationMs)
