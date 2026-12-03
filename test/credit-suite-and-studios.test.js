@@ -576,11 +576,58 @@ test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceS
 		[
 			['/api/obs-layout/framing-presets/apply', { id: 'fp-saturn', durationMs: 250 }],
 			['/api/obs-layout/framing-presets/apply', { id: 'fp-saturn', replaceCrop: true }],
-			[
-				'/api/obs-layout/auto-crop',
-				{ sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' },
-			],
+			['/api/obs-layout/auto-crop', { sourceName: 'RetroTINK 4K', resetFirst: true, threshold: 18, savePreset: 'PS1' }],
 		],
+	)
+})
+
+test('OBS framing source pickers refresh and retain manual and variable overrides', async () => {
+	const { self, requests } = createMock()
+	defineActions(self)
+	assert.deepEqual(self.actions.obs_layout_auto_crop.options.find((option) => option.id === 'selectedSource').choices, [
+		{ id: '', label: '(select a source or use manual override)' },
+	])
+	await self.actions.obs_layout_auto_crop.callback({ options: {} })
+	assert.equal(requests.length, 0)
+	assert.match(self.logs.at(-1).message, /source name is required/)
+	self.state.obsBorders = { knownSources: ['RetroTINK 4K', 'Frame: Main'] }
+	self.state.obsPatterns = { knownPatternSources: ['RetroTINK 4K'] }
+	self.state.obsLayout.sourceSlots[0].slotScene = 'Slot: Camera'
+	self.parseVariablesInString = async (value) => (value === '$(source)' ? 'Variable Camera' : value)
+	defineActions(self)
+
+	for (const id of ['obs_layout_auto_crop', 'obs_layout_aspect', 'obs_layout_framing_preset_apply']) {
+		const picker = self.actions[id].options.find((option) => option.id === 'selectedSource')
+		assert.equal(picker.default, '')
+		assert.deepEqual(
+			picker.choices.map((choice) => choice.id),
+			['', 'Frame: Main', 'RetroTINK 4K', 'Slot: Camera'],
+		)
+		assert.equal(self.actions[id].options.find((option) => option.id === 'sourceName').type, 'textinput')
+	}
+
+	await self.actions.obs_layout_auto_crop.callback({ options: { selectedSource: 'RetroTINK 4K' } })
+	await self.actions.obs_layout_auto_crop.callback({
+		options: { selectedSource: 'RetroTINK 4K', sourceName: '$(source)' },
+	})
+	await self.actions.obs_layout_auto_crop.callback({ options: { sourceName: 'Legacy Camera' } })
+	await self.actions.obs_layout_aspect.callback({ options: { selectedSource: 'Frame: Main', ratio: 'native' } })
+	await self.actions.obs_layout_framing_preset_apply.callback({
+		options: { preset: 'fp-saturn', selectedSource: 'Slot: Camera' },
+	})
+	await self.actions.obs_layout_framing_preset_apply.callback({ options: { preset: 'fp-saturn' } })
+	assert.deepEqual(
+		requests.map((request) => request.opts.body.sourceName),
+		['RetroTINK 4K', 'Variable Camera', 'Legacy Camera', 'Frame: Main', 'Slot: Camera', undefined],
+	)
+	const signature = choiceSignature(self.state)
+	self.state.obsBorders.knownSources.push('New Camera')
+	assert.notEqual(choiceSignature(self.state), signature)
+	defineActions(self)
+	assert.ok(
+		self.actions.obs_layout_auto_crop.options
+			.find((option) => option.id === 'selectedSource')
+			.choices.some((choice) => choice.id === 'New Camera'),
 	)
 })
 

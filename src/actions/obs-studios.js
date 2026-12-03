@@ -49,6 +49,45 @@ function sourceChoices(state, inactiveId = 'none') {
 	return entries.map(({ id, label }) => ({ id, label }))
 }
 
+function layoutSourceChoices(state) {
+	const names = new Set([
+		...sourceChoices(state?.obsBorders).map((choice) => choice.id),
+		...sourceChoices(state?.obsPatterns, 'auto').map((choice) => choice.id),
+		...(state?.obsLayout?.sourceSlots || []).map((slot) => slot.slotScene),
+	])
+	return [
+		{ id: '', label: '(select a source or use manual override)' },
+		...[...names]
+			.filter(Boolean)
+			.sort((a, b) => a.localeCompare(b))
+			.map((name) => ({ id: name, label: name })),
+	]
+}
+
+function layoutSourceOptions(state, manualLabel) {
+	return [
+		{
+			id: 'selectedSource',
+			type: 'dropdown',
+			label: 'OBS source',
+			choices: layoutSourceChoices(state),
+			default: '',
+		},
+		{
+			id: 'sourceName',
+			type: 'textinput',
+			label: manualLabel,
+			default: '',
+			useVariables: true,
+		},
+	]
+}
+
+async function selectedLayoutSource(self, options) {
+	const manual = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+	return manual || String(options.selectedSource || '').trim()
+}
+
 function sceneChoices(state, inactiveId = 'none') {
 	const assignments = state?.assignments || {}
 	const sceneSet = new Set([
@@ -670,13 +709,7 @@ module.exports = function (self, run) {
 			description:
 				'Smoothly morph an OBS source to a target aspect ratio or cycle through ratios via OBS Layout & Aspect Studio.',
 			options: [
-				{
-					id: 'sourceName',
-					type: 'textinput',
-					label: 'OBS source name',
-					default: '',
-					useVariables: true,
-				},
+				...layoutSourceOptions(self.state, 'Manual / variable source override (optional)'),
 				{
 					id: 'ratio',
 					type: 'dropdown',
@@ -758,7 +791,7 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(async () => {
-					const sourceName = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+					const sourceName = await selectedLayoutSource(self, options)
 					if (!sourceName) throw new Error('OBS source name is required')
 					const ratio = String(options.ratio || 'cycle')
 					const customW = Number(options.customW ?? 16)
@@ -804,13 +837,7 @@ module.exports = function (self, run) {
 					choices: framingPresetChoices(self.state.obsLayout),
 					default: framingPresetChoices(self.state.obsLayout)[0].id,
 				},
-				{
-					id: 'sourceName',
-					type: 'textinput',
-					label: 'Target OBS source override (optional; blank = preset default)',
-					default: '',
-					useVariables: true,
-				},
+				...layoutSourceOptions(self.state, 'Manual / variable source override (optional; blank = preset default)'),
 				{
 					id: 'durationMs',
 					type: 'number',
@@ -829,7 +856,7 @@ module.exports = function (self, run) {
 			callback: async ({ options }) =>
 				run(async () => {
 					if (!options.preset) throw new Error('Select a saved Framing preset first')
-					const sourceOverride = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+					const sourceOverride = await selectedLayoutSource(self, options)
 					const body = {
 						id: options.preset,
 						...(sourceOverride ? { sourceName: sourceOverride } : {}),
@@ -849,13 +876,7 @@ module.exports = function (self, run) {
 			description:
 				'Scan a live OBS frame for asymmetric black bars (e.g. RetroTINK / retro console overscan) and apply via StreamPulse Aspect GPU filter or OBS placement crop.',
 			options: [
-				{
-					id: 'sourceName',
-					type: 'textinput',
-					label: 'OBS source name',
-					default: '',
-					useVariables: true,
-				},
+				...layoutSourceOptions(self.state, 'Manual / variable source override (optional)'),
 				{
 					id: 'resetFirst',
 					type: 'checkbox',
@@ -880,7 +901,7 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(async () => {
-					const sourceName = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
+					const sourceName = await selectedLayoutSource(self, options)
 					if (!sourceName) throw new Error('OBS source name is required')
 					const savePreset = (await self.parseVariablesInString(String(options.savePreset || ''))).trim()
 					return self.api.request('/api/obs-layout/auto-crop', {
@@ -899,6 +920,7 @@ module.exports = function (self, run) {
 
 module.exports.profileChoices = profileChoices
 module.exports.sourceChoices = sourceChoices
+module.exports.layoutSourceChoices = layoutSourceChoices
 module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices

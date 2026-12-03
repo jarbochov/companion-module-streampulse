@@ -132,6 +132,7 @@ async function overlayPatch(api, overlays, previousPages = {}, previousSpeakers 
 }
 
 const { trackerChoices, entryFieldChoices } = require('./variable-sets')
+const { layoutSourceChoices } = require('./actions/obs-studios')
 
 function choiceSignature(state) {
 	return JSON.stringify([
@@ -177,6 +178,7 @@ function choiceSignature(state) {
 				Object.entries(cfg?.sceneOverrides || {}),
 			]),
 		]),
+		layoutSourceChoices(state),
 		(state.obsLayout?.layouts || []).map((layout) => [layout.id, layout.name, layout.sceneName]),
 		(state.obsLayout?.sourcePools || []).map((pool) => [
 			pool.id,
