@@ -18,7 +18,7 @@ const triviaPresetChoices = (self) => {
 module.exports = function (self, run) {
 	return {
 		trivia_start: {
-			name: 'Trivia: Start / Show question',
+			name: 'Trivia: Start or show question',
 			description:
 				'Display a question and start countdown; saved Reveal Delay applies after zero and voting closes at zero',
 			options: [
@@ -55,13 +55,13 @@ module.exports = function (self, run) {
 			callback: async () => run(() => self.api.triviaReveal())(),
 		},
 		trivia_next: {
-			name: 'Trivia: Next question',
+			name: 'Trivia: Show next question',
 			description: 'Advance to the next question in the bank (or next unplayed in random order)',
 			options: [],
 			callback: async () => run(() => self.api.triviaNext())(),
 		},
 		trivia_prev: {
-			name: 'Trivia: Previous question',
+			name: 'Trivia: Show previous question',
 			description: 'Return to the previous question in sequential order',
 			options: [],
 			callback: async () => run(() => self.api.triviaPrev())(),

@@ -107,7 +107,7 @@ function speakerActions(self) {
 
 	return {
 		speaker_profile: {
-			name: 'Speaker Badge: update profile field',
+			name: 'Speaker Badge: Update profile field',
 			description: 'Updates only the chosen field. Avatar accepts a URL or StreamPulse media-library path.',
 			options: [
 				targetOption(self),
@@ -121,7 +121,7 @@ function speakerActions(self) {
 			}),
 		},
 		speaker_audio_source: {
-			name: 'Speaker Badge: select OBS audio source',
+			name: 'Speaker Badge: Select OBS audio source',
 			description: 'Uses the exact OBS input name. Does not change the badge threshold, hold time or styling.',
 			options: [
 				targetOption(self),
@@ -138,7 +138,7 @@ function speakerActions(self) {
 			})),
 		},
 		speaker_visibility: {
-			name: 'Speaker Badge: set or toggle visibility',
+			name: 'Speaker Badge: Set or toggle visibility',
 			description: 'Controls badge details and call-in mode, not the visibility of the entire overlay.',
 			options: [
 				targetOption(self),

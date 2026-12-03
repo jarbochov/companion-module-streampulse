@@ -206,11 +206,11 @@ function digest(value) {
 	return createHash('sha256').update(serialized).digest('hex')
 }
 
-// Updated for toggle/select/tags variable actions; legacy action IDs and preset definitions remain stable.
+// Action names are included in these snapshots; IDs, options and callbacks remain stable.
 const baseline = {
-	empty: '26b6bd79727dd9c0f280f77ecb28be0c9f7c7149060995c6c99898c01ba84828',
-	populated: '7e2b308e367e124893e6ac00abf0d8a085487d8e2ea9b779f5a17680ea45e93c',
-	fallback: '94275fc3574be83eee65926f2aa70a436ab435890496065f3fada232846e50b5',
+	empty: '8dc3642991ae7dba369e07b9403cca57e1dfd4e34013098241c54130cc57cd78',
+	populated: 'f70d0e34f8db8735e03486681e84cea1c8c4759235aadcab6cbf593579d99935',
+	fallback: '5e747bca70c0fc2f3351efbe025e835c79e2069e2f972dbd206d1c60a60ad80c',
 	presets: '14cbfff1aad235483a27e8f936c9160515ef302ca5e28b58e110c2e41e527780',
 }
 
@@ -231,6 +231,38 @@ test('Domain assembly preserves legacy IDs, order, options, callbacks and preset
 		actual.presets = digest(Object.fromEntries(presetIds.map((id) => [id, self.presets[id]])))
 	}
 	assert.deepEqual(actual, baseline)
+})
+
+test('OBS actions use feature prefixes and retain their existing IDs', () => {
+	const self = createSelf()
+	defineActions(self)
+	for (const [id, name] of Object.entries({
+		obs_border_activate: 'OBS Border: Activate or assign profile',
+		obs_border_standby: 'OBS Border: Set background standby',
+		obs_border_background: 'OBS Border: Set background fill',
+		obs_pattern_activate: 'OBS Pattern: Activate or assign profile',
+		obs_layout_apply: 'OBS Layout: Apply scene layout',
+		obs_layout_source_slot: 'OBS Layout: Select source slot input',
+		obs_layout_source_slot_mode: 'OBS Layout: Set source slot hidden or standby',
+		obs_layout_source_slot_cycle: 'OBS Layout: Cycle source slot input',
+		obs_layout_source_slot_swap: 'OBS Layout: Swap source slot inputs',
+		obs_layout_slot_preset_apply: 'OBS Layout: Apply source slot routing preset',
+		obs_layout_aspect: 'OBS Layout: Morph or cycle source aspect ratio',
+		obs_layout_framing_preset_apply: 'OBS Layout: Apply framing / crop / TATE preset',
+		obs_layout_auto_crop: 'OBS Layout: Auto-crop source black bars',
+		obs_source_state_apply: 'OBS Layout: Apply source state',
+	})) {
+		assert.equal(self.actions[id]?.name, name, id)
+	}
+})
+
+test('Variable Set rotation and tracker actions use searchable verb-first names', () => {
+	const self = createSelf()
+	defineActions(self)
+	assert.equal(self.actions.variable_set_rotation_start.name, 'Variable Set: Start rotation')
+	assert.equal(self.actions.variable_set_rotation_next.name, 'Variable Set: Advance rotation')
+	assert.equal(self.actions.variable_set_tracker_set.name, 'Variable Set: Set tracker level')
+	assert.equal(self.actions.variable_set_tracker_toggle.name, 'Variable Set: Toggle tracker item')
 })
 
 test('Domain assembly appends speaker and OBS definitions without replacing legacy definitions', () => {

@@ -1,7 +1,7 @@
 module.exports = function (self, run) {
 	return {
 		variable_counter: {
-			name: 'Variables: Number counter controls (increment, decrement, reset)',
+			name: 'Variables: Control number counter (increment, decrement, reset)',
 			description:
 				'Change a Number variable using its saved bounds and precision; reset uses its explicit reset value. Legacy counters remain supported.',
 			options: [

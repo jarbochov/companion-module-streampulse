@@ -45,7 +45,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		matchup_clock: {
-			name: 'Versus: Clock / speedrun race control',
+			name: 'Versus: Control clock or speedrun race',
 			description: 'Start, pause, or reset the match clock, sync race runners, or change timer display mode',
 			options: [
 				{
@@ -95,7 +95,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		matchup_runner: {
-			name: 'Versus: Runner finish / toggle / reset',
+			name: 'Versus: Finish, toggle or reset runner',
 			description: 'Lock a finish split, start/pause, or reset an individual speedrun race runner (1-4)',
 			options: [
 				{
@@ -126,7 +126,7 @@ module.exports = function (self, run) {
 				run(() => self.api.matchupPost(`/clock/race/${options.action}`, { index: Number(options.runner) || 0 }))(),
 		},
 		matchup_general: {
-			name: 'Versus: Swap sides / reset scores / queue / presets',
+			name: 'Versus: Control sides, scores, queue or presets',
 			description: 'Swap competitor sides, reset scores, save match history, navigate the queue, or load a preset',
 			options: [
 				{

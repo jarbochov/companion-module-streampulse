@@ -66,7 +66,7 @@ module.exports = function (self, run) {
 			callback: async () => run(() => self.api.tierListLockVote())(),
 		},
 		tier_vote_end: {
-			name: 'Tier Maker: End vote & place into consensus tier',
+			name: 'Tier Maker: End vote and place into consensus tier',
 			description: 'Conclude vote and place the item into its audience consensus tier or discard',
 			options: [
 				{

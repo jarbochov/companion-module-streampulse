@@ -44,7 +44,17 @@ module.exports = function (self, run) {
 		options: [setOption(self), mode],
 		callback: async ({ options }) => run(() => control(options.set, action, { mode: options.mode }))(),
 	})
-	const rotation = (name, action) => simple(`Rotation ${name}`, `rotation/${action}`)
+	const rotationNames = {
+		start: 'Start rotation',
+		stop: 'Stop rotation',
+		toggle: 'Toggle rotation',
+		next: 'Advance rotation',
+		prev: 'Rewind rotation',
+	}
+	const rotation = (name, action) => ({
+		...simple(`Rotation ${name}`, `rotation/${action}`),
+		name: `Variable Set: ${rotationNames[action]}`,
+	})
 	const parsed = (value) => self.parseVariablesInString(String(value ?? ''))
 	const parseJson = (value, label) => {
 		try {
@@ -207,6 +217,12 @@ module.exports = function (self, run) {
 				await control(options.set, 'entry/remove', body)
 			})(),
 	}
+	const trackerNames = {
+		set: 'Set tracker level',
+		toggle: 'Toggle tracker item',
+		step: 'Step tracker level',
+		reset: 'Reset tracker',
+	}
 	const tracker = (name, action, withTarget = true) => {
 		const choices = trackerChoices(self.state.variableSets, withTarget)
 		const scopes = [
@@ -230,7 +246,7 @@ module.exports = function (self, run) {
 		if (action === 'set') options.push(text('value', 'Level', '1'))
 		if (action === 'step') options.push(text('delta', 'Level change', '1'))
 		return {
-			name: `Variable Set: Tracker ${name}`,
+			name: `Variable Set: ${trackerNames[action]}`,
 			description: `${name} a tracker for an entry or the current entry in a slot`,
 			options,
 			callback: async ({ options }) =>
@@ -263,8 +279,8 @@ module.exports = function (self, run) {
 	return {
 		variable_set_assign: simple('Assign entry', 'assign', [slot(), entry()], ['slot', 'entry']),
 		variable_set_clear: simple('Clear slot', 'clear', [slot('Slot number, name or all')], ['slot']),
-		variable_set_next: simple('Next entry', 'next', [slot()], ['slot']),
-		variable_set_prev: simple('Previous entry', 'prev', [slot()], ['slot']),
+		variable_set_next: simple('Select next entry', 'next', [slot()], ['slot']),
+		variable_set_prev: simple('Select previous entry', 'prev', [slot()], ['slot']),
 		variable_set_advance: queueMove('Advance queue', 'advance'),
 		variable_set_rewind: queueMove('Rewind queue', 'rewind'),
 		variable_set_swap: simple(

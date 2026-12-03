@@ -9,7 +9,7 @@ module.exports = function (self, run) {
 	const choices = bingoDisplayChoices(self.state.bingoDisplays)
 	return {
 		display_bingo_control: {
-			name: 'Display Library: Bingo card toggle / shuffle / reset',
+			name: 'Display Library: Toggle, shuffle or reset bingo card',
 			description: 'Toggle/stamp a cell, shuffle card order, or reset stamps on a saved Display Library Bingo card.',
 			options: [
 				{

@@ -49,7 +49,7 @@ module.exports = function (self, run) {
 			},
 		},
 		page_set_enabled: {
-			name: 'Overlay: Enable / disable page',
+			name: 'Overlay: Enable or disable page',
 			description: 'Include, exclude, or toggle a page in a multi-page overlay rotation',
 			options: [
 				{ id: 'page', type: 'dropdown', label: 'Page', choices: pageChoices(self), default: pageChoices(self)[0].id },
@@ -71,7 +71,7 @@ module.exports = function (self, run) {
 			},
 		},
 		overlay_visibility: {
-			name: 'Overlay: Show / hide entire overlay',
+			name: 'Overlay: Show or hide entire overlay',
 			description: 'Show, hide, or toggle the visibility of an overlay on stream',
 			options: [
 				{
@@ -96,7 +96,7 @@ module.exports = function (self, run) {
 			callback: async ({ options }) => run(() => self.api.overlayVisibilityAction(options.overlay, options.action))(),
 		},
 		video_control: {
-			name: 'Overlay: Video playback (play, pause, toggle, restart, mute)',
+			name: 'Overlay: Control video playback (play, pause, toggle, restart, mute)',
 			description: 'Control playback and audio for a video or YouTube element on a custom overlay',
 			options: [
 				{
@@ -129,7 +129,7 @@ module.exports = function (self, run) {
 			},
 		},
 		cutout_control: {
-			name: 'Overlay: Cutout punchthrough (toggle, punch, fill)',
+			name: 'Overlay: Control cutout punchthrough (toggle, punch, fill)',
 			description: 'Punch, fill, or toggle a transparent cutout hole on a custom overlay',
 			options: [
 				{
@@ -157,7 +157,7 @@ module.exports = function (self, run) {
 			},
 		},
 		slideshow_control: {
-			name: 'Overlay: Slideshow control (play, pause, next, prev)',
+			name: 'Overlay: Control slideshow (play, pause, next, previous)',
 			description: 'Advance slides or play and pause a slideshow element on a custom overlay',
 			options: [
 				{
@@ -187,7 +187,7 @@ module.exports = function (self, run) {
 			},
 		},
 		music_overlay: {
-			name: 'Overlay: Music overlay (show / hide / toggle)',
+			name: 'Overlay: Show, hide or toggle music overlay',
 			description: 'Show, hide, or toggle the now-playing music overlay',
 			options: [
 				{

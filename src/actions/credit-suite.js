@@ -12,7 +12,7 @@ module.exports = function (self, run) {
 
 	return {
 		credit_suite_transport: {
-			name: 'Credit Suite: Playback transport (play / pause / toggle / restart / stop)',
+			name: 'Credit Suite: Control playback (play, pause, toggle, restart, stop)',
 			description: 'Control live Credit Suite playback on OBS overlays via WebSocket transport.',
 			options: [
 				{

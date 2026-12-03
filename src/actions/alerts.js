@@ -6,7 +6,7 @@ const ruleChoices = (self) => {
 module.exports = function (self, run) {
 	return {
 		alert_queue: {
-			name: 'Alerts: Queue control (skip, pause, resume, clear)',
+			name: 'Alerts: Control queue (skip, pause, resume, clear)',
 			description: 'Skip the current alert, pause or resume the queue, or clear waiting alerts',
 			options: [
 				{
@@ -25,7 +25,7 @@ module.exports = function (self, run) {
 			callback: async ({ options }) => run(() => self.api.alertQueue(options.action))(),
 		},
 		alert_mute: {
-			name: 'Alerts: Mute / unmute display',
+			name: 'Alerts: Mute or unmute display',
 			description: 'Hold or resume alert display on overlays while keeping incoming alerts queued',
 			options: [
 				{
@@ -92,7 +92,7 @@ module.exports = function (self, run) {
 			},
 		},
 		alert_test: {
-			name: 'Alerts: Fire test for rule',
+			name: 'Alerts: Test alert rule',
 			description: 'Fire a test alert for a specific rule regardless of trigger conditions',
 			options: [
 				{ id: 'rule', type: 'dropdown', label: 'Rule', choices: ruleChoices(self), default: ruleChoices(self)[0].id },

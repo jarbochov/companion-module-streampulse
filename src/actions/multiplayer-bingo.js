@@ -127,7 +127,7 @@ module.exports = function (self, run) {
 			},
 		},
 		multiplayer_bingo_call: {
-			name: 'Multiplayer Bingo: Host Caller mark/unmark prompt',
+			name: 'Multiplayer Bingo: Mark or unmark Host Caller prompt',
 			description: 'Mark, unmark, or toggle a prompt across all player cards as the Host Caller.',
 			options: [
 				{

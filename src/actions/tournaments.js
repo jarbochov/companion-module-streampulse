@@ -55,7 +55,7 @@ const resolveActiveTournamentMatch = (self, explicitMatchId, isPoll = false) => 
 module.exports = function (self, run) {
 	return {
 		tournament_control: {
-			name: 'Tournament: Match selection, highlight & bracket control',
+			name: 'Tournament: Control match selection, highlight and reset',
 			description:
 				'Select or pin matches, toggle live bracket highlight, reset or rollback matches, or start a poll match vote',
 			options: [
@@ -186,7 +186,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		tournament_advance: {
-			name: 'Tournament: Confirm & advance match winner',
+			name: 'Tournament: Confirm and advance match winner',
 			description: 'Advance the winner of the active (or selected) match to the next bracket round',
 			options: [
 				{
@@ -236,7 +236,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		tournament_view: {
-			name: 'Tournament: Bracket camera focus, round pan & section view',
+			name: 'Tournament: Control bracket camera and view',
 			description: 'Control live camera framing, pan across rounds, or switch bracket sections on active OBS overlays',
 			options: [
 				{

@@ -29,6 +29,13 @@ module.exports = function (self) {
 		}
 	}
 
+	const obsActions = obsStudioActions(self, run)
+	const obsCategory = (prefix) =>
+		Object.fromEntries(Object.entries(obsActions).filter(([, action]) => action.name.startsWith(`${prefix}:`)))
+	const otherObsActions = Object.fromEntries(
+		Object.entries(obsActions).filter(([, action]) => !/^OBS (Border|Pattern|Layout):/.test(action.name)),
+	)
+
 	self.setActionDefinitions({
 		...alertActions(self, run),
 		...overlayActions(self, run),
@@ -44,11 +51,14 @@ module.exports = function (self) {
 		...speakerActions(self),
 		...triviaActions(self, run),
 		...variableSetActions(self, run),
-		...obsStudioActions(self, run),
+		...obsCategory('OBS Border'),
+		...obsCategory('OBS Pattern'),
+		...obsCategory('OBS Layout'),
+		...sourceStateActions(self, run),
+		...otherObsActions,
 		...creditSuiteActions(self, run),
 		...operatorActions(self, run),
 		...multiplayerBingoActions(self, run),
 		...displayActions(self, run),
-		...sourceStateActions(self, run),
 	})
 }

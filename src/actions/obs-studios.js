@@ -148,7 +148,8 @@ function framingPresetChoices(state) {
 						? ` · Crop ${p.cropLeft || 0}/${p.cropRight || 0}/${p.cropTop || 0}/${p.cropBottom || 0}`
 						: ''
 				const rotTag = p.rotation ? ` · ${p.rotation}°` : ''
-				const flipTag = p.flipH || p.flipV ? ` · Flip ${[p.flipH ? 'H' : '', p.flipV ? 'V' : ''].filter(Boolean).join('/')}` : ''
+				const flipTag =
+					p.flipH || p.flipV ? ` · Flip ${[p.flipH ? 'H' : '', p.flipV ? 'V' : ''].filter(Boolean).join('/')}` : ''
 				const prefix = p.sourceName ? `${p.sourceName} — ` : 'Global — '
 				return {
 					id: p.id,
@@ -228,7 +229,7 @@ module.exports = function (self, run) {
 			})()
 	return {
 		obs_border_activate: {
-			name: 'OBS Studio: Activate or assign border profile',
+			name: 'OBS Border: Activate or assign profile',
 			description: 'Set the active default, or assign a profile to one or more OBS sources and optional scenes.',
 			options: profileOptions(
 				self.state.obsBorders,
@@ -242,7 +243,7 @@ module.exports = function (self, run) {
 			callback: activate('borders'),
 		},
 		obs_pattern_activate: {
-			name: 'OBS Studio: Activate or assign pattern profile',
+			name: 'OBS Pattern: Activate or assign profile',
 			description: 'Set the active default, or assign a profile to one or more OBS sources and optional scenes.',
 			options: profileOptions(
 				self.state.obsPatterns,
@@ -256,7 +257,7 @@ module.exports = function (self, run) {
 			callback: activate('patterns'),
 		},
 		obs_border_standby: {
-			name: 'OBS Studio: Set border background standby (video block)',
+			name: 'OBS Border: Set background standby',
 			description:
 				'Block or restore video with the border background on one or more OBS sources, or across a border profile.',
 			options: [
@@ -363,7 +364,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_border_background: {
-			name: 'OBS Studio: Set border background fill',
+			name: 'OBS Border: Set background fill',
 			description:
 				'Change the border background fill (TV Static, Person, Solid, Gradient, None) on one or more OBS sources or a border profile.',
 			options: [
@@ -472,7 +473,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_apply: {
-			name: 'OBS Studio: Apply saved scene layout',
+			name: 'OBS Layout: Apply scene layout',
 			description:
 				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Canvas-edge effects require the current OBS Lua helper; their timing is independent of the movement override.',
 			options: [
@@ -504,7 +505,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_source_slot: {
-			name: 'OBS Studio: Select layout source slot input',
+			name: 'OBS Layout: Select source slot input',
 			description:
 				'Switch the active input inside an OBS Layout Studio Source Slot. The slot outer transform, border, layout motion and Source State identity remain unchanged.',
 			options: [
@@ -530,7 +531,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_source_slot_mode: {
-			name: 'OBS Studio: Set Source Slot Hidden or Standby',
+			name: 'OBS Layout: Set source slot hidden or standby',
 			description:
 				'Hidden removes content and frame decoration. Standby keeps the border and shows its standby background or the slot standby source. Follow audio is muted; Always on audio stays untouched.',
 			options: [
@@ -563,7 +564,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_source_slot_cycle: {
-			name: 'OBS Studio: Cycle Source Slot active input',
+			name: 'OBS Layout: Cycle source slot input',
 			description:
 				'Advance or reverse to the next/previous allowed input inside an OBS Layout Studio Source Slot (respecting pool Swap/Exclusive & linked audio rules).',
 			options: [
@@ -612,7 +613,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_source_slot_swap: {
-			name: 'OBS Studio: Swap two Source Slots',
+			name: 'OBS Layout: Swap source slot inputs',
 			description: 'Swap the active inputs between Slot A and Slot B directly (reconciles linked audio once).',
 			options: [
 				{
@@ -644,7 +645,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_slot_preset_apply: {
-			name: 'OBS Studio: Recall Source Slot routing preset',
+			name: 'OBS Layout: Apply source slot routing preset',
 			description: 'Apply a saved multi-slot routing preset (matrix snapshot) across OBS Source Slots in one action.',
 			options: [
 				{
@@ -665,7 +666,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_aspect: {
-			name: 'OBS Studio: Morph or cycle source aspect ratio',
+			name: 'OBS Layout: Morph or cycle source aspect ratio',
 			description:
 				'Smoothly morph an OBS source to a target aspect ratio or cycle through ratios via OBS Layout & Aspect Studio.',
 			options: [
@@ -792,7 +793,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_framing_preset_apply: {
-			name: 'OBS Studio: Recall Framing / Crop / TATE preset',
+			name: 'OBS Layout: Apply framing / crop / TATE preset',
 			description:
 				'Recall a saved Framing Preset (asymmetric crop, 0°/90°/180°/270° TATE rotation, Flip H/V, aspect ratio, zoom & pan) on its default source or any target OBS source.',
 			options: [
@@ -844,7 +845,7 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_auto_crop: {
-			name: 'OBS Studio: Auto-Crop black bars on source',
+			name: 'OBS Layout: Auto-crop source black bars',
 			description:
 				'Scan a live OBS frame for asymmetric black bars (e.g. RetroTINK / retro console overscan) and apply via StreamPulse Aspect GPU filter or OBS placement crop.',
 			options: [
