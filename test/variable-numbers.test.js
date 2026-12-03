@@ -2,6 +2,37 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const actions = require('../src/actions/variables')
 
+test('variable pickers filter by type and preserve manual overrides', async () => {
+	const calls = []
+	const self = {
+		state: {
+			customVariables: [
+				{ name: 'score', key: 'games.score', type: 'number' },
+				{ name: 'legacy', type: 'counter' },
+				{ name: 'topics', type: 'list' },
+				{ name: 'enabled', type: 'toggle' },
+				{ name: 'badges', type: 'tags' },
+				{ name: 'mode', type: 'select' },
+				{ name: 'generated', type: 'number', setId: 'roster' },
+			],
+		},
+		api: { variable: async (...args) => calls.push(args), variableRoll: async (...args) => calls.push(args) },
+		parseVariablesInString: async (value) => value,
+		log: () => {},
+	}
+	const defs = actions(self, (fn) => async () => fn())
+	const ids = (id) =>
+		defs[id].options.find((option) => option.id === 'selectedVariable').choices.map((choice) => choice.id)
+	assert.deepEqual(ids('variable_counter'), ['', 'score', 'legacy'])
+	assert.deepEqual(ids('variable_toggle'), ['', 'badges', 'enabled'])
+	assert.deepEqual(ids('variable_select_step'), ['', 'mode'])
+	assert.deepEqual(ids('variable_tags_clear'), ['', 'badges'])
+	await defs.variable_counter.callback({ options: { selectedVariable: 'score', action: 'increment', amount: 1 } })
+	await defs.variable_counter.callback({ options: { selectedVariable: 'score', name: 'legacy', action: 'reset' } })
+	await defs.variable_roll.callback({ options: { selectedVariable: 'topics' } })
+	assert.deepEqual(calls, [['score', 'increment', { amount: 1 }], ['legacy', 'reset', {}], ['topics']])
+})
+
 test('Number actions preserve explicit amounts and optionally use the saved step', async () => {
 	const calls = []
 	const self = { api: { variable: async (...args) => calls.push(args) }, log: () => {} }

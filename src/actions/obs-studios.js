@@ -53,7 +53,9 @@ function layoutSourceChoices(state) {
 	const names = new Set([
 		...sourceChoices(state?.obsBorders).map((choice) => choice.id),
 		...sourceChoices(state?.obsPatterns, 'auto').map((choice) => choice.id),
+		...Object.keys(state?.obsLayout?.sources || {}),
 		...(state?.obsLayout?.sourceSlots || []).map((slot) => slot.slotScene),
+		...(state?.obsLayout?.sourceSlots || []).flatMap((slot) => (slot.sources || []).map((source) => source.sourceName)),
 	])
 	return [
 		{ id: '', label: '(select a source or use manual override)' },
@@ -86,6 +88,43 @@ function layoutSourceOptions(state, manualLabel) {
 async function selectedLayoutSource(self, options) {
 	const manual = (await self.parseVariablesInString(String(options.sourceName || ''))).trim()
 	return manual || String(options.selectedSource || '').trim()
+}
+
+function layoutPlacementChoices(state) {
+	const choices = new Map()
+	const add = (item, sceneName) => {
+		const scene = String(sceneName || item.sceneName || '').trim()
+		const container = String(item.containerName || scene).trim()
+		const source = String(item.sourceName || '').trim()
+		if (!scene || !source || !Number.isInteger(item.sceneItemId) || item.sceneItemId < 0) return
+		const id = JSON.stringify([scene, container, item.sceneItemId, source])
+		choices.set(id, {
+			id,
+			label: `${scene}${container !== scene ? ` / ${container}` : ''} / ${source} (#${item.sceneItemId})`,
+		})
+	}
+	for (const layout of state?.obsLayout?.layouts || []) {
+		for (const item of layout.items || []) add(item, layout.sceneName)
+	}
+	for (const item of state?.obsSourceStates?.states || []) add(item, item.sceneName)
+	return [
+		{ id: '', label: '(manual scene and item)' },
+		...[...choices.values()].sort((a, b) => a.label.localeCompare(b.label)),
+	]
+}
+
+function slotInputChoices(state) {
+	const choices = []
+	for (const slot of state?.sourceSlots || []) {
+		for (const source of slot.sources || []) {
+			if (source.sourceName)
+				choices.push({
+					id: JSON.stringify([slot.id, source.sourceName]),
+					label: `${slot.name || slot.id} / ${source.sourceName}`,
+				})
+		}
+	}
+	return [{ id: '', label: '(select a slot input)' }, ...choices]
 }
 
 function sceneChoices(state, inactiveId = 'none') {
@@ -915,12 +954,100 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_crop_reset: {
+			name: 'OBS Layout: Reset crop',
+			description: 'Reset only the selected GPU edge crop, one OBS placement crop, or one Source Slot input crop.',
+			options: [
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Crop type',
+					choices: [
+						{ id: '', label: '(choose a crop type)' },
+						{ id: 'gpu', label: 'GPU edge crop (shared source)' },
+						{ id: 'placement', label: 'OBS placement crop (one scene item)' },
+						{ id: 'slot', label: 'Source Slot input crop' },
+					],
+					default: '',
+				},
+				...layoutSourceOptions(self.state, 'Manual / variable source override (optional)').map((option) => ({
+					...option,
+					isVisible: (options) => options.mode === 'gpu',
+				})),
+				{
+					id: 'placement',
+					type: 'dropdown',
+					label: 'Saved scene placement',
+					choices: layoutPlacementChoices(self.state),
+					default: '',
+					isVisible: (options) => options.mode === 'placement',
+				},
+				...[
+					{ id: 'sceneName', label: 'Scene name' },
+					{ id: 'containerName', label: 'Group name (optional)' },
+					{ id: 'placementSource', label: 'Source name' },
+				].map(({ id, label }) => ({
+					id,
+					type: 'textinput',
+					label,
+					default: '',
+					useVariables: true,
+					isVisible: (options) => options.mode === 'placement' && !options.placement,
+				})),
+				{
+					id: 'sceneItemId',
+					type: 'number',
+					label: 'OBS scene item ID',
+					default: -1,
+					min: -1,
+					isVisible: (options) => options.mode === 'placement' && !options.placement,
+				},
+				{
+					id: 'slotInput',
+					type: 'dropdown',
+					label: 'Source Slot input',
+					choices: slotInputChoices(self.state.obsLayout),
+					default: '',
+					isVisible: (options) => options.mode === 'slot',
+				},
+			],
+			callback: async ({ options }) =>
+				run(async () => {
+					const mode = String(options.mode || '')
+					let body
+					if (mode === 'gpu') {
+						const sourceName = await selectedLayoutSource(self, options)
+						if (!sourceName) throw new Error('Select an OBS source')
+						body = { mode, sourceName }
+					} else if (mode === 'slot') {
+						if (!options.slotInput) throw new Error('Select a Source Slot input')
+						const [slotId, sourceName] = JSON.parse(options.slotInput)
+						body = { mode, slotId, sourceName }
+					} else if (mode === 'placement') {
+						if (options.placement) {
+							const [sceneName, containerName, sceneItemId, sourceName] = JSON.parse(options.placement)
+							body = { mode, sceneName, containerName, sceneItemId, sourceName }
+						} else {
+							const sceneName = (await self.parseVariablesInString(String(options.sceneName || ''))).trim()
+							const containerName = (await self.parseVariablesInString(String(options.containerName || ''))).trim()
+							const sourceName = (await self.parseVariablesInString(String(options.placementSource || ''))).trim()
+							const sceneItemId = Number(options.sceneItemId)
+							if (!sceneName || !sourceName || !Number.isInteger(sceneItemId) || sceneItemId < 0) {
+								throw new Error('Enter the scene, source and exact scene item ID')
+							}
+							body = { mode, sceneName, containerName: containerName || sceneName, sceneItemId, sourceName }
+						}
+					} else throw new Error('Choose a crop type')
+					return self.api.request('/api/obs-layout/crop/reset', { method: 'POST', body })
+				})(),
+		},
 	}
 }
 
 module.exports.profileChoices = profileChoices
 module.exports.sourceChoices = sourceChoices
 module.exports.layoutSourceChoices = layoutSourceChoices
+module.exports.layoutPlacementChoices = layoutPlacementChoices
 module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices

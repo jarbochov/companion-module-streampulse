@@ -26,7 +26,13 @@ function jobsFor(api, groups, wanted = []) {
 	add('core', async () => ({ status: await api.status(), online: true }), true)
 	add('core', async () => ({ timers: (await api.timers()).timers || {} }))
 	add('core', async () => ({ goals: (await api.goals()).items || [] }))
-	add('core', async () => ({ variableSets: (await api.variableSets()).sets || [] }))
+	add('core', async () => {
+		const data = await api.variableSets()
+		return {
+			variableSets: data.sets || [],
+			...(Array.isArray(data.variables) ? { customVariables: data.variables } : {}),
+		}
+	})
 	add('alerts', async () => {
 		const alerts = await api.alerts()
 		return { alerts: alerts.queue || null, rules: alerts.rules || [] }
@@ -65,6 +71,7 @@ function jobsFor(api, groups, wanted = []) {
 	add('discovery', async () => ({ matchupPresets: (await api.matchupPresets()).presets || [] }))
 	add('discovery', async () => ({ pollPresets: (await api.pollPresets()).presets || [] }))
 	add('discovery', async () => ({ tournamentPresets: (await api.tournamentPresets(false)).presets || [] }))
+	add('discovery', async () => ({ pollTournamentPresets: (await api.tournamentPresets(true)).presets || [] }))
 	add('discovery', async () => {
 		const bot = await api.chatbot()
 		const prefix = bot.settings?.prefix || '!'
@@ -132,13 +139,16 @@ async function overlayPatch(api, overlays, previousPages = {}, previousSpeakers 
 }
 
 const { trackerChoices, entryFieldChoices } = require('./variable-sets')
-const { layoutSourceChoices } = require('./actions/obs-studios')
+const { layoutSourceChoices, layoutPlacementChoices } = require('./actions/obs-studios')
 
 function choiceSignature(state) {
 	return JSON.stringify([
 		Object.values(state.timers).map((t) => [t.id, t.label]),
 		state.goals.map((g) => [g.id, g.title]),
 		(state.variableSets || []).map((set) => [set.id, set.name]),
+		(state.customVariables || state.status?.customVars || [])
+			.filter((variable) => !variable.setId)
+			.map((variable) => [variable.name, variable.key, variable.type]),
 		trackerChoices(state.variableSets),
 		trackerChoices(state.variableSets, true),
 		entryFieldChoices(state.variableSets),
@@ -156,6 +166,7 @@ function choiceSignature(state) {
 			'pollPresets',
 			'matchupPresets',
 			'tournamentPresets',
+			'pollTournamentPresets',
 			'tierListPresets',
 			'triviaPresets',
 		].map((key) => (state[key] || []).map((p) => [p.id, p.name || p.title])),
@@ -179,6 +190,7 @@ function choiceSignature(state) {
 			]),
 		]),
 		layoutSourceChoices(state),
+		layoutPlacementChoices(state),
 		(state.obsLayout?.layouts || []).map((layout) => [layout.id, layout.name, layout.sceneName]),
 		(state.obsLayout?.sourcePools || []).map((pool) => [
 			pool.id,

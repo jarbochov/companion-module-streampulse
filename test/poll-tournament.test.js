@@ -122,6 +122,7 @@ test('Fresh Poll Tournament creation fetches the selected template on press with
 	await self.actions.poll_tournament_create_from_template.callback({
 		options: { id: ' $(custom:id) ', confirm: true },
 	})
+
 	assert.deepEqual(self.calls, [
 		{ path: '/api/polls/tournament/presets' },
 		{
@@ -153,6 +154,23 @@ test('Fresh Poll Tournament creation fetches the selected template on press with
 	assert.equal(template.progressionMode, 'manual')
 	assert.equal(self.pollCount, 1)
 	assert.deepEqual(self.errors, [])
+})
+
+test('poll tournament template picker preserves manual overrides and confirmation', async () => {
+	const self = createModuleMock([{ id: 'template-1', title: 'Weekend bracket', entrants: ['A', 'B'] }])
+	self.state.pollTournamentPresets = [{ id: 'template-1', name: 'Weekend bracket' }]
+	defineActions(self)
+	const action = self.actions.poll_tournament_create_from_template
+	assert.ok(
+		action.options
+			.find((option) => option.id === 'selectedTemplate')
+			.choices.some((choice) => choice.id === 'template-1'),
+	)
+	await action.callback({ options: { selectedTemplate: 'template-1', confirm: false } })
+	assert.equal(self.calls.length, 0)
+	await action.callback({ options: { selectedTemplate: 'template-1', confirm: true } })
+	assert.equal(self.calls[0].path, '/api/polls/tournament/presets')
+	assert.equal(self.calls[1].path, '/api/polls/tournament/create')
 })
 
 test('A deleted Poll Tournament template never falls back to creating another bracket', async () => {

@@ -407,6 +407,26 @@ test('Variable Set snapshots and websocket updates drive live definitions, feedb
 	assert.equal(instance.presets.variable_set_rotation_casters, undefined)
 })
 
+test('variable pickers follow live variable definitions without refreshing on value changes', async () => {
+	const { instance, responses } = harness({ definitions: true })
+	responses.variableSets = { sets: [], variables: [{ name: 'score', key: 'game.score', type: 'number', value: 1 }] }
+	await instance.poll()
+	const choices = () =>
+		instance.actions.variable_counter.options.find((option) => option.id === 'selectedVariable').choices
+	assert.ok(choices().some((choice) => choice.id === 'score' && choice.label === 'game.score'))
+	const before = instance.rebuilds
+	instance.handleWebSocketMessage({
+		type: 'variables-update',
+		data: { variables: [{ name: 'score', key: 'game.score', type: 'number', value: 2 }], sets: [] },
+	})
+	assert.equal(instance.rebuilds, before)
+	instance.handleWebSocketMessage({
+		type: 'variables-update',
+		data: { variables: [{ name: 'score', key: 'live.score', type: 'number' }], sets: [] },
+	})
+	assert.ok(choices().some((choice) => choice.label === 'live.score'))
+})
+
 test('newer Variable Set websocket snapshots win over older poll responses and optional failures preserve state', async () => {
 	const { instance, responses } = harness()
 	let release

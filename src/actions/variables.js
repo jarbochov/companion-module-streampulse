@@ -1,3 +1,25 @@
+function variableOptions(self, types, label) {
+	const variables = self.state?.customVariables || self.state?.status?.customVars || []
+	const choices = variables
+		.filter((variable) => variable?.name && !variable.setId && (!types || types.includes(variable.type)))
+		.map((variable) => ({ id: variable.name, label: variable.key || variable.name }))
+		.sort((a, b) => a.label.localeCompare(b.label))
+	return [
+		{
+			id: 'selectedVariable',
+			type: 'dropdown',
+			label,
+			choices: [{ id: '', label: '(select a variable or enter a name)' }, ...choices],
+			default: '',
+		},
+		{ id: 'name', type: 'textinput', label: 'Manual API name override (optional)', default: '' },
+	]
+}
+
+function variableName(options) {
+	return String(options.name || options.selectedVariable || '').trim()
+}
+
 module.exports = function (self, run) {
 	return {
 		variable_counter: {
@@ -5,7 +27,7 @@ module.exports = function (self, run) {
 			description:
 				'Change a Number variable using its saved bounds and precision; reset uses its explicit reset value. Legacy counters remain supported.',
 			options: [
-				{ id: 'name', type: 'textinput', label: 'Number API name (without group prefix)', default: '' },
+				...variableOptions(self, ['number', 'counter'], 'Number variable'),
 				{
 					id: 'action',
 					type: 'dropdown',
@@ -37,7 +59,7 @@ module.exports = function (self, run) {
 			callback: async (e) => {
 				try {
 					await self.api.variable(
-						e.options.name,
+						variableName(e.options),
 						e.options.action,
 						e.options.use_saved_step || e.options.action === 'reset' ? {} : { amount: e.options.amount },
 					)
@@ -51,12 +73,14 @@ module.exports = function (self, run) {
 			description:
 				'Set a StreamPulse variable value. Existing Numbers retain bounds, precision, reset value and group membership.',
 			options: [
-				{ id: 'name', type: 'textinput', label: 'Variable API name (without group prefix)', default: '' },
+				...variableOptions(self, null, 'Variable'),
 				{ id: 'value', type: 'textinput', label: 'Value', default: '', useVariables: true },
 			],
 			callback: async (e) => {
 				try {
-					await self.api.variable(e.options.name, 'set', { value: await self.parseVariablesInString(e.options.value) })
+					await self.api.variable(variableName(e.options), 'set', {
+						value: await self.parseVariablesInString(e.options.value),
+					})
 				} catch (err) {
 					self.log('error', err.message)
 				}
@@ -65,14 +89,14 @@ module.exports = function (self, run) {
 		variable_roll: {
 			name: 'Variables: Roll list / topic',
 			description: 'Advance or randomize a StreamPulse list variable (e.g. topic list, challenge wheel)',
-			options: [{ id: 'name', type: 'textinput', label: 'List API name (without group prefix)', default: '' }],
-			callback: async (e) => run(() => self.api.variableRoll(e.options.name))(),
+			options: variableOptions(self, ['list'], 'List variable'),
+			callback: async (e) => run(() => self.api.variableRoll(variableName(e.options)))(),
 		},
 		variable_toggle: {
 			name: 'Variables: Toggle boolean or tag',
 			description: 'Toggle a boolean toggle variable (leave Tag blank) or toggle a specific tag on a tags variable.',
 			options: [
-				{ id: 'name', type: 'textinput', label: 'Variable API name (without group prefix)', default: '' },
+				...variableOptions(self, ['toggle', 'tags'], 'Toggle or tags variable'),
 				{
 					id: 'tag',
 					type: 'textinput',
@@ -83,7 +107,7 @@ module.exports = function (self, run) {
 			],
 			callback: async (e) =>
 				run(async () => {
-					const name = String(e.options.name || '').trim()
+					const name = variableName(e.options)
 					if (!name) throw new Error('Variable API name is required')
 					const tag = (await self.parseVariablesInString(String(e.options.tag || ''))).trim()
 					return self.api.variable(name, 'toggle', tag ? { value: tag } : {})
@@ -93,7 +117,7 @@ module.exports = function (self, run) {
 			name: 'Variables: Cycle select variable (next / prev)',
 			description: 'Advance a StreamPulse select variable to the next or previous configured option.',
 			options: [
-				{ id: 'name', type: 'textinput', label: 'Select API name (without group prefix)', default: '' },
+				...variableOptions(self, ['select'], 'Select variable'),
 				{
 					id: 'direction',
 					type: 'dropdown',
@@ -107,7 +131,7 @@ module.exports = function (self, run) {
 			],
 			callback: async (e) =>
 				run(async () => {
-					const name = String(e.options.name || '').trim()
+					const name = variableName(e.options)
 					if (!name) throw new Error('Select variable API name is required')
 					const dir = e.options.direction === 'prev' ? 'prev' : 'next'
 					return self.api.variable(name, dir, {})
@@ -116,10 +140,10 @@ module.exports = function (self, run) {
 		variable_tags_clear: {
 			name: 'Variables: Clear all tags',
 			description: 'Remove all active tags from a StreamPulse tags variable.',
-			options: [{ id: 'name', type: 'textinput', label: 'Tags API name (without group prefix)', default: '' }],
+			options: variableOptions(self, ['tags'], 'Tags variable'),
 			callback: async (e) =>
 				run(async () => {
-					const name = String(e.options.name || '').trim()
+					const name = variableName(e.options)
 					if (!name) throw new Error('Tags variable API name is required')
 					return self.api.variable(name, 'clear', {})
 				})(),

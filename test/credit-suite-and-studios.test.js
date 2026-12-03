@@ -583,6 +583,7 @@ test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceS
 
 test('OBS framing source pickers refresh and retain manual and variable overrides', async () => {
 	const { self, requests } = createMock()
+	self.state.obsLayout.sourceSlots.forEach((slot) => (slot.sources = []))
 	defineActions(self)
 	assert.deepEqual(self.actions.obs_layout_auto_crop.options.find((option) => option.id === 'selectedSource').choices, [
 		{ id: '', label: '(select a source or use manual override)' },
@@ -593,6 +594,8 @@ test('OBS framing source pickers refresh and retain manual and variable override
 	self.state.obsBorders = { knownSources: ['RetroTINK 4K', 'Frame: Main'] }
 	self.state.obsPatterns = { knownPatternSources: ['RetroTINK 4K'] }
 	self.state.obsLayout.sourceSlots[0].slotScene = 'Slot: Camera'
+	self.state.obsLayout.sourceSlots[0].sources = [{ sourceName: 'Camera Input' }]
+	self.state.obsLayout.sources = { 'Saved Aspect Source': {} }
 	self.parseVariablesInString = async (value) => (value === '$(source)' ? 'Variable Camera' : value)
 	defineActions(self)
 
@@ -601,7 +604,7 @@ test('OBS framing source pickers refresh and retain manual and variable override
 		assert.equal(picker.default, '')
 		assert.deepEqual(
 			picker.choices.map((choice) => choice.id),
-			['', 'Frame: Main', 'RetroTINK 4K', 'Slot: Camera'],
+			['', 'Camera Input', 'Frame: Main', 'RetroTINK 4K', 'Saved Aspect Source', 'Slot: Camera'],
 		)
 		assert.equal(self.actions[id].options.find((option) => option.id === 'sourceName').type, 'textinput')
 	}
@@ -629,6 +632,38 @@ test('OBS framing source pickers refresh and retain manual and variable override
 			.find((option) => option.id === 'selectedSource')
 			.choices.some((choice) => choice.id === 'New Camera'),
 	)
+})
+
+test('crop reset action targets the explicitly selected crop type', async () => {
+	const { self, requests } = createMock()
+	self.state.obsBorders = { knownSources: ['Frame A'] }
+	self.state.obsLayout.layouts[0].items = [{ sceneItemId: 7, sourceName: 'Frame A' }]
+	self.state.obsLayout.sourceSlots[0].slotScene = 'Slot: Camera'
+	defineActions(self)
+	const action = self.actions.obs_layout_crop_reset
+	assert.equal(action.options.find((option) => option.id === 'mode').default, '')
+	const placement = action.options.find((option) => option.id === 'placement').choices[1]
+	const slotInput = action.options.find((option) => option.id === 'slotInput').choices[1]
+	await action.callback({ options: { mode: 'gpu', selectedSource: 'Frame A' } })
+	await action.callback({ options: { mode: 'placement', placement: placement.id } })
+	await action.callback({ options: { mode: 'slot', slotInput: slotInput.id } })
+	await action.callback({
+		options: { mode: 'placement', sceneName: 'Gaming', placementSource: 'Frame A', sceneItemId: 7 },
+	})
+	await action.callback({ options: { mode: '' } })
+	assert.deepEqual(
+		requests.map((request) => request.opts.body),
+		[
+			{ mode: 'gpu', sourceName: 'Frame A' },
+			{ mode: 'placement', sceneName: 'Gaming', containerName: 'Gaming', sceneItemId: 7, sourceName: 'Frame A' },
+			{ mode: 'slot', slotId: 'slot-camera', sourceName: 'Facecam' },
+			{ mode: 'placement', sceneName: 'Gaming', containerName: 'Gaming', sceneItemId: 7, sourceName: 'Frame A' },
+		],
+	)
+	assert.match(self.logs.at(-1).message, /crop type/)
+	const before = choiceSignature(self.state)
+	self.state.obsLayout.layouts[0].items.push({ sceneItemId: 8, sourceName: 'Frame B' })
+	assert.notEqual(choiceSignature(self.state), before)
 })
 
 test('OBS Layout Studio exposes per-scene active layout variables and obs_layout_active feedback', () => {

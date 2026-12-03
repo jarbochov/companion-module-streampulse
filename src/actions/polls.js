@@ -121,9 +121,22 @@ module.exports = function (self, run) {
 				'Replaces the current bracket with fresh entrants and settings. Requires confirmation; blocked while a linked vote runs.',
 			options: [
 				{
+					id: 'selectedTemplate',
+					type: 'dropdown',
+					label: 'Saved poll tournament template',
+					choices: [
+						{ id: '', label: '(select a template or enter an ID)' },
+						...(self.state.pollTournamentPresets || []).map((preset) => ({
+							id: preset.id,
+							label: preset.name || preset.title || preset.id,
+						})),
+					],
+					default: '',
+				},
+				{
 					id: 'id',
 					type: 'textinput',
-					label: 'Template ID (from /api/polls/tournament/presets)',
+					label: 'Manual / variable template ID override (optional)',
 					default: '',
 					useVariables: true,
 				},
@@ -137,7 +150,9 @@ module.exports = function (self, run) {
 			callback: async ({ options }) =>
 				run(async () => {
 					if (options.confirm !== true) throw new Error('Confirm replacing the current poll bracket before creating.')
-					const id = (await self.parseVariablesInString(options.id || '')).trim()
+					const id =
+						(await self.parseVariablesInString(options.id || '')).trim() ||
+						String(options.selectedTemplate || '').trim()
 					if (!id) throw new Error('A poll tournament template ID is required.')
 					const result = await self.api.tournamentPresets(true)
 					const preset = ((result && result.presets) || []).find((p) => p.id === id)

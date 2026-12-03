@@ -14,6 +14,7 @@ function initialState() {
 		timers: {},
 		goals: [],
 		variableSets: [],
+		customVariables: null,
 		rules: [],
 		alerts: null,
 		pages: {},
@@ -30,6 +31,7 @@ function initialState() {
 		matchupPresets: [],
 		tournament: null,
 		pollTournament: null,
+		pollTournamentPresets: [],
 		tournamentPresets: [],
 		tierList: null,
 		tierListPresets: [],
@@ -205,8 +207,11 @@ class ModuleInstance extends InstanceBase {
 			this.applyPatch({ timers: data.timers })
 		} else if (msg.type === 'goals-update' && data.items) {
 			this.applyPatch({ goals: data.items })
-		} else if (msg.type === 'variables-update' && Array.isArray(data.sets)) {
-			this.applyPatch({ variableSets: data.sets })
+		} else if (msg.type === 'variables-update' && (Array.isArray(data.sets) || Array.isArray(data.variables))) {
+			this.applyPatch({
+				...(Array.isArray(data.sets) ? { variableSets: data.sets } : {}),
+				...(Array.isArray(data.variables) ? { customVariables: data.variables } : {}),
+			})
 		} else if (msg.type === 'obs-borders-update' && Array.isArray(data.profiles)) {
 			this.applyPatch({ obsBorders: data })
 		} else if (msg.type === 'obs-patterns-update' && Array.isArray(data.profiles)) {
