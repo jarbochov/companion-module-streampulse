@@ -213,6 +213,11 @@ class ModuleInstance extends InstanceBase {
 			this.applyPatch({ obsPatterns: data })
 		} else if (msg.type === 'obs-layout-update' && Array.isArray(data.layouts)) {
 			this.applyPatch({ obsLayout: data })
+		} else if (msg.type === 'obs-status' && data && typeof data === 'object') {
+			const prevStatus = this.state.status || {}
+			this.applyPatch({
+				status: { ...prevStatus, obs: { ...(prevStatus.obs || {}), ...data } },
+			})
 		} else if (msg.type === 'credit-suite-update') {
 			const prev = this.state.creditSuite || {}
 			this.applyPatch({

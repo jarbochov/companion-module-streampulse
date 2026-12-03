@@ -583,3 +583,65 @@ test('OBS Framing Presets and Auto-Crop Companion actions, feedback, and choiceS
 		],
 	)
 })
+
+test('OBS Layout Studio exposes per-scene active layout variables and obs_layout_active feedback', () => {
+	const { self } = createMock()
+	self.state.status = { obs: { connected: true, currentProgramScene: 'Gameplay' } }
+	self.state.obsLayout = {
+		layouts: [
+			{ id: 'lay-main', name: 'Main Full', sceneName: 'Gameplay' },
+			{ id: 'lay-pip', name: 'Gameplay PiP', sceneName: 'Gameplay' },
+			{ id: 'lay-talk', name: 'Two-Up', sceneName: 'Talk Show' },
+		],
+		activeLayoutsByScene: {
+			Gameplay: { id: 'lay-main', name: 'Main Full', appliedAt: 1000 },
+			'Talk Show': { id: 'lay-talk', name: 'Two-Up', appliedAt: 2000 },
+		},
+		sourceSlots: [],
+		sourcePools: [],
+		sourceSlotPresets: [],
+	}
+	defineVariables(self)
+	updateVariables(self)
+	defineFeedbacks(self)
+
+	assert.equal(self.variableValues.obs_layout_active, 'Main Full')
+	assert.equal(self.variableValues.obs_layout_active_id, 'lay-main')
+	assert.equal(self.variableValues.obs_layout_gameplay_active, 'Main Full')
+	assert.equal(self.variableValues.obs_layout_gameplay_active_id, 'lay-main')
+	assert.equal(self.variableValues.obs_layout_talk_show_active, 'Two-Up')
+	assert.equal(self.variableValues.obs_layout_talk_show_active_id, 'lay-talk')
+
+	// Per-scene feedback stays lit regardless of current Program Scene when requireProgramScene is false
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-main', requireProgramScene: false } }),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-pip', requireProgramScene: false } }),
+		false,
+	)
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-talk', requireProgramScene: false } }),
+		true,
+	)
+	// With requireProgramScene enabled, only the live Program Scene's active layout lights up
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-main', requireProgramScene: true } }),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-talk', requireProgramScene: true } }),
+		false,
+	)
+
+	// Switching Program Scene updates obs_layout_active and requireProgramScene feedback
+	self.state.status.obs.currentProgramScene = 'Talk Show'
+	updateVariables(self)
+	assert.equal(self.variableValues.obs_layout_active, 'Two-Up')
+	assert.equal(self.variableValues.obs_layout_active_id, 'lay-talk')
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({ options: { layout: 'lay-talk', requireProgramScene: true } }),
+		true,
+	)
+})

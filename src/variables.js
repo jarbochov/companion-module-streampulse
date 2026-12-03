@@ -56,6 +56,8 @@ const STATIC_VARS = {
 	obs_pattern_profile_id: 'OBS Pattern: active default profile ID',
 	obs_pattern_profile: 'OBS Pattern: active default profile name',
 	obs_layout_count: 'OBS Layout Studio: saved scene layouts',
+	obs_layout_active: 'OBS Layout Studio: active layout name for current OBS scene',
+	obs_layout_active_id: 'OBS Layout Studio: active layout ID for current OBS scene',
 	obs_source_slots_count: 'OBS Layout Studio: configured source slots',
 	obs_source_pools_count: 'OBS Layout Studio: configured source pools',
 	obs_slot_presets_count: 'OBS Layout Studio: saved slot routing presets',
@@ -262,6 +264,36 @@ function obsSlotEntries(slots) {
 	})
 }
 
+function obsLayoutSceneEntries(obsLayout) {
+	const names = []
+	const added = new Set()
+	for (const layout of obsLayout?.layouts || []) {
+		const sc = String(layout?.sceneName || '').trim()
+		if (sc && !added.has(sc)) {
+			added.add(sc)
+			names.push(sc)
+		}
+	}
+	for (const sc of Object.keys(obsLayout?.activeLayoutsByScene || {})) {
+		const clean = String(sc || '').trim()
+		if (clean && !added.has(clean)) {
+			added.add(clean)
+			names.push(clean)
+		}
+	}
+	const seen = new Set()
+	return names.map((sceneName, idx) => {
+		const base = slug(sceneName) || `scene_${idx + 1}`
+		let s = base
+		if (seen.has(s)) s = `${base}_${idx + 1}`
+		seen.add(s)
+		return { sceneName, slug: s }
+	})
+}
+
+const obsLayoutSceneShape = (obsLayout) =>
+	JSON.stringify(obsLayoutSceneEntries(obsLayout).map((entry) => [entry.sceneName, entry.slug]))
+
 function defineVariables(self) {
 	const defs = {}
 	for (const [id, name] of Object.entries(STATIC_VARS)) defs[id] = { name }
@@ -310,6 +342,11 @@ function defineVariables(self) {
 		defs[`obs_slot_${s}_count`] = { name: `OBS Slot ${label}: input count` }
 	}
 	self.obsSlotShape = obsSlotShape(self.state.obsLayout?.sourceSlots)
+	for (const { sceneName, slug: s } of obsLayoutSceneEntries(self.state.obsLayout)) {
+		defs[`obs_layout_${s}_active`] = { name: `OBS Layout (${sceneName}): active layout name` }
+		defs[`obs_layout_${s}_active_id`] = { name: `OBS Layout (${sceneName}): active layout ID` }
+	}
+	self.obsLayoutSceneShape = obsLayoutSceneShape(self.state.obsLayout)
 	for (const speaker of self.state.speakers || []) {
 		const prefix = speakerVariablePrefix(speaker)
 		const label = `Speaker ${speaker.overlayName || speaker.overlayId} / ${speaker.name || speaker.elementId}`
@@ -693,7 +730,18 @@ function updateVariables(self) {
 			)
 		})
 	})
+	const activeLayoutsByScene = self.state.obsLayout?.activeLayoutsByScene || {}
+	const currentProgramScene = obs?.currentProgramScene || self.state.obsLayout?.currentProgramScene || ''
+	const currentActiveLayout =
+		(currentProgramScene && activeLayoutsByScene[currentProgramScene]) || self.state.obsLayout?.activeLayout || null
 	values.obs_layout_count = String((self.state.obsLayout?.layouts || []).length)
+	values.obs_layout_active = currentActiveLayout?.name || ''
+	values.obs_layout_active_id = currentActiveLayout?.id || ''
+	for (const { sceneName, slug: s } of obsLayoutSceneEntries(self.state.obsLayout)) {
+		const entry = activeLayoutsByScene[sceneName] || null
+		values[`obs_layout_${s}_active`] = entry?.name || ''
+		values[`obs_layout_${s}_active_id`] = entry?.id || ''
+	}
 	values.obs_source_slots_count = String(obsSlots.length)
 	values.obs_source_pools_count = String(obsPools.length)
 	values.obs_slot_presets_count = String(obsSlotPresets.length)
@@ -767,7 +815,8 @@ function updateVariables(self) {
 		keys !== self.valueKeys ||
 		setShape(self.state.variableSets) !== self.variableSetShape ||
 		customVariableShape !== self.customVariableShape ||
-		obsSlotShape(self.state.obsLayout?.sourceSlots) !== self.obsSlotShape
+		obsSlotShape(self.state.obsLayout?.sourceSlots) !== self.obsSlotShape ||
+		obsLayoutSceneShape(self.state.obsLayout) !== self.obsLayoutSceneShape
 	) {
 		self.valueKeys = keys
 		defineVariables(self)

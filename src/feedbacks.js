@@ -18,6 +18,7 @@ const { setOption } = require('./variable-sets')
 const {
 	profileChoices: obsProfileChoices,
 	sourceChoices: obsSourceChoices,
+	layoutChoices: obsLayoutChoices,
 	sourceSlotChoices: obsSourceSlotChoices,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
@@ -280,6 +281,46 @@ module.exports = async function (self) {
 				if (self.state.online === false) return false
 				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === options.slot)
 				return Boolean(slot && !slot.selectedSource && (slot.emptyMode || 'hidden') === options.mode)
+			},
+		},
+		obs_layout_active: {
+			name: 'OBS Layout: Saved layout active',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'layout',
+					type: 'dropdown',
+					label: 'Saved Layout',
+					choices: obsLayoutChoices(self.state.obsLayout),
+					default: obsLayoutChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'requireProgramScene',
+					type: 'checkbox',
+					label: 'Only when its OBS scene is live on Program',
+					default: false,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.layout) return false
+				const activeByScene = self.state.obsLayout?.activeLayoutsByScene || {}
+				const layout = (self.state.obsLayout?.layouts || []).find((l) => l.id === options.layout)
+				let matchedScene = ''
+				if (layout?.sceneName) {
+					if (activeByScene[layout.sceneName]?.id !== layout.id) return false
+					matchedScene = layout.sceneName
+				} else {
+					const entry = Object.entries(activeByScene).find(([, val]) => val?.id === options.layout)
+					if (!entry) return false
+					matchedScene = entry[0]
+				}
+				if (options.requireProgramScene) {
+					const programScene =
+						self.state.status?.obs?.currentProgramScene || self.state.obsLayout?.currentProgramScene || ''
+					return Boolean(programScene && programScene === matchedScene)
+				}
+				return true
 			},
 		},
 		obs_slot_preset_active: {
