@@ -749,3 +749,21 @@ test('obs_layout_source_slot_mode supports toggle option to restore previous sou
 		],
 	)
 })
+
+test('obs_layout_source_slot_auto_crop posts slotId and options to /api/obs-layout/auto-crop', async () => {
+	const { self, requests } = createMock()
+	defineActions(self)
+
+	await self.actions.obs_layout_source_slot_auto_crop.callback({
+		options: { slot: 'slot-camera', resetFirst: true, threshold: 20, savePreset: 'SNES' },
+	})
+	assert.deepEqual(requests, [
+		{
+			path: '/api/obs-layout/auto-crop',
+			opts: {
+				method: 'POST',
+				body: { slotId: 'slot-camera', resetFirst: true, threshold: 20, savePreset: 'SNES' },
+			},
+		},
+	])
+})

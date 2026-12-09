@@ -965,6 +965,55 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_source_slot_auto_crop: {
+			name: 'OBS Layout: Auto-crop source slot',
+			description:
+				'Scan the live active feed inside a Global Source Slot (including bordered Frame wrappers) for asymmetric black bars and trim inward.',
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'resetFirst',
+					type: 'checkbox',
+					label: 'Reset existing crop before scanning (use when switching consoles)',
+					default: false,
+				},
+				{
+					id: 'threshold',
+					type: 'number',
+					label: 'Black threshold (1–80)',
+					default: 16,
+					min: 1,
+					max: 80,
+				},
+				{
+					id: 'savePreset',
+					type: 'textinput',
+					label: 'Also save as preset name (optional)',
+					default: '',
+					useVariables: true,
+				},
+			],
+			callback: async ({ options }) =>
+				run(async () => {
+					if (!options.slot) throw new Error('Select a Source Slot to auto-crop')
+					const savePreset = (await self.parseVariablesInString(String(options.savePreset || ''))).trim()
+					return self.api.request('/api/obs-layout/auto-crop', {
+						method: 'POST',
+						body: {
+							slotId: options.slot,
+							resetFirst: Boolean(options.resetFirst),
+							threshold: Number(options.threshold) || 16,
+							...(savePreset ? { savePreset } : {}),
+						},
+					})
+				})(),
+		},
 		obs_layout_crop_reset: {
 			name: 'OBS Layout: Reset crop',
 			description: 'Reset only the selected GPU edge crop, one OBS placement crop, or one Source Slot input crop.',
