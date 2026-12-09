@@ -611,7 +611,7 @@ module.exports = function (self, run) {
 		obs_layout_source_slot_mode: {
 			name: 'OBS Layout: Set source slot hidden or standby',
 			description:
-				'Hidden removes content and frame decoration. Standby keeps the border and shows its standby background or the slot standby source. Follow audio is muted; Always on audio stays untouched.',
+				'Hidden removes content and frame decoration. Standby keeps the border and shows its standby background or the slot standby source. Follow audio is muted; Always on audio stays untouched. Enable Toggle to restore the previous input when pressed again.',
 			options: [
 				{
 					id: 'slot',
@@ -630,6 +630,12 @@ module.exports = function (self, run) {
 					],
 					default: 'hidden',
 				},
+				{
+					id: 'toggle',
+					type: 'checkbox',
+					label: 'Toggle back to previous source if already in this mode',
+					default: false,
+				},
 			],
 			callback: async ({ options }) =>
 				run(() => {
@@ -637,7 +643,12 @@ module.exports = function (self, run) {
 						throw new Error('Select a slot and Hidden or Standby')
 					return self.api.request('/api/obs-layout/source-slots/select', {
 						method: 'POST',
-						body: { id: options.slot, sourceName: '', emptyMode: options.mode },
+						body: {
+							id: options.slot,
+							sourceName: '',
+							emptyMode: options.mode,
+							...(options.toggle ? { toggle: true } : {}),
+						},
 					})
 				})(),
 		},

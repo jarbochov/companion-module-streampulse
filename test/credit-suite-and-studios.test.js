@@ -727,3 +727,25 @@ test('OBS Layout Studio exposes per-scene active layout variables and obs_layout
 		true,
 	)
 })
+
+test('obs_layout_source_slot_mode supports toggle option to restore previous source', async () => {
+	const { self, requests } = createMock()
+	defineActions(self)
+
+	await self.actions.obs_layout_source_slot_mode.callback({
+		options: { slot: 'slot-camera', mode: 'standby', toggle: false },
+	})
+	await self.actions.obs_layout_source_slot_mode.callback({
+		options: { slot: 'slot-camera', mode: 'standby', toggle: true },
+	})
+	assert.deepEqual(
+		requests.map((r) => [r.path, r.opts.body]),
+		[
+			['/api/obs-layout/source-slots/select', { id: 'slot-camera', sourceName: '', emptyMode: 'standby' }],
+			[
+				'/api/obs-layout/source-slots/select',
+				{ id: 'slot-camera', sourceName: '', emptyMode: 'standby', toggle: true },
+			],
+		],
+	)
+})
