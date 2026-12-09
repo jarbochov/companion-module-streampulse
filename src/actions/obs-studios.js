@@ -127,6 +127,61 @@ function slotInputChoices(state) {
 	return [{ id: '', label: '(select a slot input)' }, ...choices]
 }
 
+function slotSourcePickerOptions(obsLayout) {
+	const slotChoices = slotOnlyChoices(obsLayout)
+	const opts = [
+		{
+			id: 'slot',
+			type: 'dropdown',
+			label: 'Source Slot',
+			choices: slotChoices,
+			default: slotChoices[0].id,
+		},
+	]
+	for (const slot of obsLayout?.sourceSlots || []) {
+		const choices = (slot.sources || [])
+			.filter((s) => s?.sourceName)
+			.map((s) => ({ id: s.sourceName, label: s.sourceName }))
+		choices.push({ id: '', label: 'Hidden (content and frame off)' })
+		choices.push({
+			id: '__standby__',
+			label: slot.standbySource ? `Standby (${slot.standbySource})` : 'Standby (keep border)',
+		})
+		const escapedId = String(slot.id || '').replace(/'/g, "\\'")
+		opts.push({
+			id: `source_${slot.id}`,
+			type: 'dropdown',
+			label: 'Input',
+			choices,
+			default: choices[0]?.id ?? '',
+			isVisibleExpression: `$(options:slot) == '${escapedId}'`,
+		})
+	}
+	return opts
+}
+
+function resolveSlotSourceSelection(options) {
+	const slotId = String(options?.slot || '').trim()
+	if (slotId) {
+		const key = `source_${slotId}`
+		if (Object.prototype.hasOwnProperty.call(options || {}, key)) {
+			const raw = options[key]
+			if (raw === '__standby__') return { slotId, sourceName: '', emptyMode: 'standby' }
+			return { slotId, sourceName: String(raw ?? ''), emptyMode: 'hidden' }
+		}
+	}
+	const rawSel = String(options?.selection || '')
+	const separator = rawSel.indexOf('::')
+	if (separator >= 1) {
+		return {
+			slotId: rawSel.slice(0, separator),
+			sourceName: rawSel.slice(separator + 2),
+			emptyMode: 'hidden',
+		}
+	}
+	return null
+}
+
 function sceneChoices(state, inactiveId = 'none') {
 	const assignments = state?.assignments || {}
 	const sceneSet = new Set([
@@ -585,25 +640,18 @@ module.exports = function (self, run) {
 		obs_layout_source_slot: {
 			name: 'OBS Layout: Select source slot input',
 			description:
-				'Switch the active input inside an OBS Layout Studio Source Slot. The slot outer transform, border, layout motion and Source State identity remain unchanged.',
-			options: [
-				{
-					id: 'selection',
-					type: 'dropdown',
-					label: 'Slot / Input',
-					choices: sourceSlotChoices(self.state.obsLayout),
-					default: sourceSlotChoices(self.state.obsLayout)[0].id,
-				},
-			],
+				'Switch the active input inside an OBS Layout Studio Source Slot. Pick the Source Slot first, then pick its input. The slot outer transform, border, layout motion and Source State identity remain unchanged.',
+			options: slotSourcePickerOptions(self.state.obsLayout),
 			callback: async ({ options }) =>
 				run(() => {
-					const separator = String(options.selection || '').indexOf('::')
-					if (separator < 1) throw new Error('Select a configured Source Slot input first')
+					const resolved = resolveSlotSourceSelection(options)
+					if (!resolved || !resolved.slotId) throw new Error('Select a configured Source Slot and input first')
 					return self.api.request('/api/obs-layout/source-slots/select', {
 						method: 'POST',
 						body: {
-							id: String(options.selection).slice(0, separator),
-							sourceName: String(options.selection).slice(separator + 2),
+							id: resolved.slotId,
+							sourceName: resolved.sourceName,
+							...(resolved.sourceName === '' && resolved.emptyMode === 'standby' ? { emptyMode: 'standby' } : {}),
 						},
 					})
 				})(),
@@ -1111,6 +1159,8 @@ module.exports.layoutPlacementChoices = layoutPlacementChoices
 module.exports.sceneChoices = sceneChoices
 module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices
+module.exports.slotSourcePickerOptions = slotSourcePickerOptions
+module.exports.resolveSlotSourceSelection = resolveSlotSourceSelection
 module.exports.slotOnlyChoices = slotOnlyChoices
 module.exports.slotPresetChoices = slotPresetChoices
 module.exports.framingPresetChoices = framingPresetChoices

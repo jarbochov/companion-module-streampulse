@@ -20,6 +20,8 @@ const {
 	sourceChoices: obsSourceChoices,
 	layoutChoices: obsLayoutChoices,
 	sourceSlotChoices: obsSourceSlotChoices,
+	slotSourcePickerOptions: obsSlotSourcePickerOptions,
+	resolveSlotSourceSelection: resolveObsSlotSourceSelection,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
 	framingPresetChoices: obsFramingPresetChoices,
@@ -233,25 +235,15 @@ module.exports = async function (self) {
 			name: 'OBS Layout: Source Slot active input',
 			type: 'boolean',
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
-			options: [
-				{
-					id: 'selection',
-					type: 'dropdown',
-					label: 'Slot / Input',
-					choices: obsSourceSlotChoices(self.state.obsLayout),
-					default: obsSourceSlotChoices(self.state.obsLayout)[0].id,
-				},
-			],
+			options: obsSlotSourcePickerOptions(self.state.obsLayout),
 			callback: ({ options }) => {
 				if (self.state.online === false) return false
-				const raw = String(options.selection || '')
-				const separator = raw.indexOf('::')
-				if (separator < 1) return false
-				const slotId = raw.slice(0, separator)
-				const sourceName = raw.slice(separator + 2)
-				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === slotId)
+				const resolved = resolveObsSlotSourceSelection(options)
+				if (!resolved || !resolved.slotId) return false
+				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === resolved.slotId)
 				if (!slot) return false
-				return String(slot.selectedSource || '') === sourceName && (sourceName !== '' || slot.emptyMode !== 'standby')
+				if (resolved.sourceName !== '') return String(slot.selectedSource || '') === resolved.sourceName
+				return String(slot.selectedSource || '') === '' && (slot.emptyMode || 'hidden') === resolved.emptyMode
 			},
 		},
 		obs_source_slot_mode: {

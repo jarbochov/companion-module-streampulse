@@ -334,9 +334,10 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 		}),
 		true,
 	)
+	const camInputOpt = self.actions.obs_layout_source_slot.options.find((o) => o.id === 'source_slot-camera')
 	assert.ok(
-		self.actions.obs_layout_source_slot.options[0].choices.some((c) => c.id === 'slot-camera::'),
-		'should offer (None / Hidden) choice for source slots',
+		camInputOpt?.choices.some((c) => c.id === ''),
+		'should offer (Hidden) choice for source slot inputs',
 	)
 
 	await self.actions.obs_layout_apply.callback({ options: { layout: 'layout-main', durationMs: 650 } })
@@ -766,4 +767,56 @@ test('obs_layout_source_slot_auto_crop posts slotId and options to /api/obs-layo
 			},
 		},
 	])
+})
+
+test('obs_layout_source_slot and obs_source_slot_active use two-step slot -> input picker and keep legacy selection compatible', async () => {
+	const { self, requests } = createMock()
+	defineActions(self)
+	defineFeedbacks(self)
+
+	const optIds = self.actions.obs_layout_source_slot.options.map((o) => o.id)
+	assert.ok(optIds.includes('slot'))
+	assert.ok(optIds.includes('source_slot-camera'))
+	const sourceOpt = self.actions.obs_layout_source_slot.options.find((o) => o.id === 'source_slot-camera')
+	assert.equal(sourceOpt.isVisibleExpression, "$(options:slot) == 'slot-camera'")
+
+	// Two-step slot -> input selection
+	await self.actions.obs_layout_source_slot.callback({
+		options: { slot: 'slot-camera', 'source_slot-camera': '4K Camera' },
+	})
+	await self.actions.obs_layout_source_slot.callback({
+		options: { slot: 'slot-camera', 'source_slot-camera': '__standby__' },
+	})
+	// Legacy combined selection still works
+	await self.actions.obs_layout_source_slot.callback({
+		options: { selection: 'slot-camera::Facecam' },
+	})
+	assert.deepEqual(
+		requests.map((r) => r.opts.body),
+		[
+			{ id: 'slot-camera', sourceName: '4K Camera' },
+			{ id: 'slot-camera', sourceName: '', emptyMode: 'standby' },
+			{ id: 'slot-camera', sourceName: 'Facecam' },
+		],
+	)
+
+	// Feedback works with both new two-step options and legacy selection
+	assert.equal(
+		self.feedbacks.obs_source_slot_active.callback({
+			options: { slot: 'slot-camera', 'source_slot-camera': 'Facecam' },
+		}),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_slot_active.callback({
+			options: { slot: 'slot-camera', 'source_slot-camera': '4K Camera' },
+		}),
+		false,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_slot_active.callback({
+			options: { selection: 'slot-camera::Facecam' },
+		}),
+		true,
+	)
 })
