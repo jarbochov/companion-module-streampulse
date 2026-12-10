@@ -19,7 +19,6 @@ const {
 	profileChoices: obsProfileChoices,
 	sourceChoices: obsSourceChoices,
 	layoutChoices: obsLayoutChoices,
-	sourceSlotChoices: obsSourceSlotChoices,
 	slotSourcePickerOptions: obsSlotSourcePickerOptions,
 	resolveSlotSourceSelection: resolveObsSlotSourceSelection,
 	slotPresetChoices: obsSlotPresetChoices,

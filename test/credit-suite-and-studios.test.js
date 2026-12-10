@@ -819,4 +819,14 @@ test('obs_layout_source_slot and obs_source_slot_active use two-step slot -> inp
 		}),
 		true,
 	)
+
+	// Upgrade script migrates legacy combined selection buttons to two-step slot -> input options
+	const upgrades = require('../src/upgrades')
+	const action = { actionId: 'obs_layout_source_slot', options: { selection: 'slot-camera::4K Camera' } }
+	const feedback = { feedbackId: 'obs_source_slot_active', options: { selection: 'slot-camera::' } }
+	const res = upgrades[0](null, { actions: [action], feedbacks: [feedback] })
+	assert.equal(res.updatedActions.length, 1)
+	assert.equal(res.updatedFeedbacks.length, 1)
+	assert.deepEqual(action.options, { slot: 'slot-camera', 'source_slot-camera': '4K Camera' })
+	assert.deepEqual(feedback.options, { slot: 'slot-camera', 'source_slot-camera': '' })
 })
