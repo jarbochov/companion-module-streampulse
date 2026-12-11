@@ -208,9 +208,9 @@ function digest(value) {
 
 // Action names are included in these snapshots; IDs, options and callbacks remain stable.
 const baseline = {
-	empty: '4caf9cd191b38cf0bebd0537fb7b9270e6c122f1fa76744f58915a296afc6125',
-	populated: 'e45c3535c9a0f051a722350a61d0914063837f69b1181c5a28fbdd98d5b50807',
-	fallback: '4706e4661ed0c0986fbf793e842093db05fa61928e1a2e38e871a4fa04aad1d6',
+	empty: '753f3ebb32e6ee2fcb0aec1caaaa1ded86b04fdef8365dd7c71782a89f994bc6',
+	populated: 'c8d5fafe0bb8d6efde8db04b474febb05ed2d9b5e7f97388f75066c9297ee446',
+	fallback: '7150129f90cb9309c74ad032bd4ee793df452436d91f36e949f693270942abf2',
 	presets: '14cbfff1aad235483a27e8f936c9160515ef302ca5e28b58e110c2e41e527780',
 }
 

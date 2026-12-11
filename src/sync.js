@@ -145,7 +145,13 @@ function choiceSignature(state) {
 	return JSON.stringify([
 		Object.values(state.timers).map((t) => [t.id, t.label]),
 		state.goals.map((g) => [g.id, g.title]),
-		(state.variableSets || []).map((set) => [set.id, set.name]),
+		(state.variableSets || []).map((set) => [
+			set.id,
+			set.name,
+			set.slotsCount || 0,
+			set.slotNames || [],
+			(set.roster || []).map((e) => [e.id, e.label]),
+		]),
 		(state.customVariables || state.status?.customVars || [])
 			.filter((variable) => !variable.setId)
 			.map((variable) => [variable.name, variable.key, variable.type]),

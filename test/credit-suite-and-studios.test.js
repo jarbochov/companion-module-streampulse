@@ -644,10 +644,16 @@ test('crop reset action targets the explicitly selected crop type', async () => 
 	const action = self.actions.obs_layout_crop_reset
 	assert.equal(action.options.find((option) => option.id === 'mode').default, '')
 	const placement = action.options.find((option) => option.id === 'placement').choices[1]
-	const slotInput = action.options.find((option) => option.id === 'slotInput').choices[1]
+	const cropSlot = action.options.find((option) => option.id === 'cropSlot').choices[0]
+	const cropSource = action.options.find((option) => option.id === `crop_source_${cropSlot.id}`).choices[0]
 	await action.callback({ options: { mode: 'gpu', selectedSource: 'Frame A' } })
 	await action.callback({ options: { mode: 'placement', placement: placement.id } })
-	await action.callback({ options: { mode: 'slot', slotInput: slotInput.id } })
+	await action.callback({
+		options: { mode: 'slot', cropSlot: cropSlot.id, [`crop_source_${cropSlot.id}`]: cropSource.id },
+	})
+	await action.callback({
+		options: { mode: 'slot', slotInput: JSON.stringify(['slot-camera', 'Facecam']) },
+	})
 	await action.callback({
 		options: { mode: 'placement', sceneName: 'Gaming', placementSource: 'Frame A', sceneItemId: 7 },
 	})
@@ -657,6 +663,7 @@ test('crop reset action targets the explicitly selected crop type', async () => 
 		[
 			{ mode: 'gpu', sourceName: 'Frame A' },
 			{ mode: 'placement', sceneName: 'Gaming', containerName: 'Gaming', sceneItemId: 7, sourceName: 'Frame A' },
+			{ mode: 'slot', slotId: 'slot-camera', sourceName: 'Facecam' },
 			{ mode: 'slot', slotId: 'slot-camera', sourceName: 'Facecam' },
 			{ mode: 'placement', sceneName: 'Gaming', containerName: 'Gaming', sceneItemId: 7, sourceName: 'Frame A' },
 		],
@@ -829,4 +836,120 @@ test('obs_layout_source_slot and obs_source_slot_active use two-step slot -> inp
 	assert.equal(res.updatedFeedbacks.length, 1)
 	assert.deepEqual(action.options, { slot: 'slot-camera', 'source_slot-camera': '4K Camera' })
 	assert.deepEqual(feedback.options, { slot: 'slot-camera', 'source_slot-camera': '' })
+})
+
+test('two-step pickers work across OBS Layouts, Framing Presets, Runbooks, Overlay Pages, Variable Sets, and upgrade script', async () => {
+	const { self, requests } = createMock()
+	self.api.pageAction = async (overlay, action, body) => {
+		requests.push({ path: `/api/pages/${overlay}/${action}`, opts: { body } })
+	}
+	self.api.variableSetControl = async (set, action, body) => {
+		requests.push({ path: `/api/variable-sets/${set}/${action}`, opts: { body } })
+	}
+	self.state.obsLayout.layouts = [
+		{ id: 'lay-main', name: 'Main Full', sceneName: 'Gameplay' },
+		{ id: 'lay-talk', name: 'Two-Up', sceneName: 'Talk Show' },
+	]
+	self.state.obsLayout.activeLayoutsByScene = {
+		Gameplay: { id: 'lay-main', name: 'Main Full' },
+	}
+	self.state.obsLayout.framingPresets = [
+		{ id: 'fp-global', name: '4:3 Clean', sourceName: '', ratio: '4:3' },
+		{ id: 'fp-snes', name: 'SNES Overscan', sourceName: 'RetroTINK', ratio: '4:3' },
+	]
+	self.state.operator = {
+		profiles: [],
+		runbooks: [{ id: 'rb-show', name: 'Show Cue Sheet', items: [{ id: 'cue-intro', title: 'Roll Intro' }] }],
+	}
+	self.state.pages = {
+		'ov-1': {
+			id: 'ov-1',
+			overlayName: 'Main HUD',
+			page: 'pg-2',
+			pages: [
+				{ id: 'pg-1', name: 'Stats', enabled: true },
+				{ id: 'pg-2', name: 'Leaderboard', enabled: true },
+			],
+		},
+	}
+	self.state.variableSets = [
+		{
+			id: 'players',
+			name: 'Players',
+			slotsCount: 2,
+			slotNames: ['Host', 'Guest'],
+			slots: ['p1', ''],
+			activeEntry: 'p1',
+			roster: [
+				{ id: 'p1', label: 'Nova' },
+				{ id: 'p2', label: 'Echo' },
+			],
+		},
+	]
+
+	defineActions(self)
+	await defineFeedbacks(self)
+
+	// 1. Scene -> Layout picker on obs_layout_apply & obs_layout_active
+	const laySceneOpt = self.actions.obs_layout_apply.options.find((o) => o.id.startsWith('layout_scene_gameplay'))
+	assert.ok(laySceneOpt)
+	await self.actions.obs_layout_apply.callback({
+		options: { sceneFilter: 'Gameplay', [laySceneOpt.id]: 'lay-main', durationMs: 0 },
+	})
+	assert.deepEqual(requests.at(-1).opts.body, { id: 'lay-main' })
+	assert.equal(
+		self.feedbacks.obs_layout_active.callback({
+			options: { sceneFilter: 'Gameplay', [laySceneOpt.id]: 'lay-main' },
+		}),
+		true,
+	)
+
+	// 2. Framing Preset scope filter
+	const fpScopeOpt = self.actions.obs_layout_framing_preset_apply.options.find((o) =>
+		o.id.startsWith('preset_scope_retrotink'),
+	)
+	assert.ok(fpScopeOpt)
+	await self.actions.obs_layout_framing_preset_apply.callback({
+		options: { presetScope: 'RetroTINK', [fpScopeOpt.id]: 'fp-snes', durationMs: -1 },
+	})
+	assert.deepEqual(requests.at(-1).opts.body, { id: 'fp-snes' })
+
+	// 3. Runbook -> Cue dropdown
+	await self.actions.operator_runbook_toggle.callback({
+		options: { runbook: 'rb-show', targetType: 'cue', 'cue_rb-show': 'cue-intro', done: 'true' },
+	})
+	assert.deepEqual(requests.at(-1).opts.body, { itemId: 'cue-intro', done: true })
+
+	// 4. Overlay -> Page two-step picker (actions + feedbacks)
+	await self.actions.page_goto.callback({ options: { overlay: 'ov-1', 'page_ov-1': 'pg-2' } })
+	assert.deepEqual(requests.at(-1).opts.body, { page: 'pg-2' })
+	assert.equal(self.feedbacks.page_current.callback({ options: { overlay: 'ov-1', 'page_ov-1': 'pg-2' } }), true)
+	assert.equal(self.feedbacks.page_enabled.callback({ options: { page: 'ov-1::pg-1' } }), true)
+
+	// 5. Variable Set -> Slot & Entry dropdowns (plus manual override & feedback)
+	await self.actions.variable_set_assign.callback({
+		options: { set: 'players', slot_players: '2', entry_players: 'p2', slot: '', entry: '' },
+	})
+	assert.deepEqual(requests.at(-1).opts.body, { slot: '2', entry: 'p2' })
+	assert.equal(
+		self.feedbacks.variable_set_entry_active.callback({
+			options: { set: 'players', entry_players: 'p1', entry: '', source: 'any' },
+		}),
+		true,
+	)
+
+	// 6. Upgrade script migrates legacy page & slotInput options cleanly
+	const upgrades = require('../src/upgrades')
+	const pageAct = { actionId: 'page_goto', options: { page: 'ov-1::pg-2' } }
+	const pageFb = { feedbackId: 'page_current', options: { page: 'ov-1::pg-1' } }
+	const cropAct = {
+		actionId: 'obs_layout_crop_reset',
+		options: { mode: 'slot', slotInput: JSON.stringify(['slot-camera', 'Facecam']) },
+	}
+	const upRes = upgrades[1](null, { actions: [pageAct, cropAct], feedbacks: [pageFb] })
+	assert.equal(upRes.updatedActions.length, 2)
+	assert.equal(upRes.updatedFeedbacks.length, 1)
+	assert.deepEqual(pageAct.options, { overlay: 'ov-1', 'page_ov-1': 'pg-2' })
+	assert.deepEqual(pageFb.options, { overlay: 'ov-1', 'page_ov-1': 'pg-1' })
+	assert.deepEqual(cropAct.options, { mode: 'slot', cropSlot: 'slot-camera', 'crop_source_slot-camera': 'Facecam' })
 })

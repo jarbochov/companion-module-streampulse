@@ -16,6 +16,48 @@ const splitPage = (value) => {
 	return { overlay, page: rest.join('::') }
 }
 
+const escapeExpr = (value) =>
+	String(value || '')
+		.replace(/\\/g, '\\\\')
+		.replace(/'/g, "\\'")
+
+const pagePickerOptions = (self) => {
+	const overlays = Object.values(self.state.pages || {})
+	const overlayList = pagedOverlayChoices(self)
+	const opts = [
+		{
+			id: 'overlay',
+			type: 'dropdown',
+			label: 'Overlay',
+			choices: overlayList,
+			default: overlayList[0].id,
+		},
+	]
+	for (const o of overlays) {
+		const choices = (o.pages || []).map((p) => ({ id: p.id, label: p.name || p.id }))
+		opts.push({
+			id: `page_${o.id}`,
+			type: 'dropdown',
+			label: 'Page',
+			choices: choices.length ? choices : [{ id: '', label: '(no pages in overlay)' }],
+			default: choices[0]?.id ?? '',
+			isVisibleExpression: `$(options:overlay) == '${escapeExpr(o.id)}'`,
+		})
+	}
+	return opts
+}
+
+const resolvePageSelection = (options) => {
+	const overlay = String(options?.overlay || '').trim()
+	if (overlay) {
+		const key = `page_${overlay}`
+		if (Object.prototype.hasOwnProperty.call(options || {}, key)) {
+			return { overlay, page: String(options[key] || '') }
+		}
+	}
+	return splitPage(options?.page)
+}
+
 const mediaChoices = (items, emptyLabel, name = (item) => item.name) => {
 	const list = items.map((item) => ({
 		id: `${item.overlayId}::${item.elementId}`,
@@ -55,6 +97,8 @@ module.exports = {
 	overlayChoices,
 	pageChoices,
 	pagedOverlayChoices,
+	pagePickerOptions,
+	resolvePageSelection,
 	splitPage,
 	slideshowChoices,
 	findSlideshow,

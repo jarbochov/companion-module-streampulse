@@ -14,16 +14,20 @@ const BLUE = 0x1a73e8
 const WHITE = 0xffffff
 const { obsConnectionStatus, communityInsightsStatus } = require('./api')
 const { stateOption, sourceStateActive } = require('./source-states')
-const { setOption } = require('./variable-sets')
+const { setOption, setEntryPickerOptions, resolveSetEntrySelection } = require('./variable-sets')
 const {
 	profileChoices: obsProfileChoices,
 	sourceChoices: obsSourceChoices,
-	layoutChoices: obsLayoutChoices,
+	layoutSourceChoices: obsLayoutSourceChoices,
+	sceneChoices: obsSceneChoices,
+	layoutPickerOptions: obsLayoutPickerOptions,
+	resolveLayoutSelection: resolveObsLayoutSelection,
 	slotSourcePickerOptions: obsSlotSourcePickerOptions,
 	resolveSlotSourceSelection: resolveObsSlotSourceSelection,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
-	framingPresetChoices: obsFramingPresetChoices,
+	framingPresetPickerOptions: obsFramingPresetPickerOptions,
+	resolveFramingPresetSelection: resolveObsFramingPresetSelection,
 } = require('./actions/obs-studios')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
@@ -38,9 +42,9 @@ const {
 
 const {
 	overlayChoices,
-	pageChoices,
 	pagedOverlayChoices,
-	splitPage,
+	pagePickerOptions,
+	resolvePageSelection,
 	slideshowChoices,
 	findSlideshow,
 } = require('./choices')
@@ -61,7 +65,10 @@ module.exports = async function (self) {
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [
 				setOption(self),
-				{ id: 'entry', type: 'textinput', label: 'Entry ID or label', default: '' },
+				...setEntryPickerOptions(self, {
+					label: 'Entry',
+					manualLabel: 'Manual entry ID or label override (optional)',
+				}),
 				{
 					id: 'source',
 					type: 'dropdown',
@@ -77,9 +84,7 @@ module.exports = async function (self) {
 			],
 			callback: ({ options }) => {
 				const set = (self.state.variableSets || []).find((item) => item.id === options.set)
-				const target = String(options.entry || '')
-					.trim()
-					.toLowerCase()
+				const target = resolveSetEntrySelection(options).toLowerCase()
 				if (!set || !target) return false
 				const entry = (set.roster || []).find(
 					(item) => String(item.id).toLowerCase() === target || String(item.label || '').toLowerCase() === target,
@@ -193,7 +198,14 @@ module.exports = async function (self) {
 						: [{ id: '', label: '(no OBS sources found)' }],
 					default: obsSourceChoices(self.state.obsBorders, 'none')[0]?.id || '',
 				},
-				{ id: 'scene', type: 'textinput', label: 'Scene override (optional)', default: '' },
+				{
+					id: 'scene',
+					type: 'dropdown',
+					label: 'Scene override (optional)',
+					choices: [{ id: '', label: '(Default / any scene)' }, ...obsSceneChoices(self.state.obsBorders, 'none')],
+					default: '',
+					allowCustom: true,
+				},
 			],
 			callback: ({ options }) => {
 				if (self.state.online === false || !options.source) return false
@@ -279,13 +291,7 @@ module.exports = async function (self) {
 			type: 'boolean',
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [
-				{
-					id: 'layout',
-					type: 'dropdown',
-					label: 'Saved Layout',
-					choices: obsLayoutChoices(self.state.obsLayout),
-					default: obsLayoutChoices(self.state.obsLayout)[0].id,
-				},
+				...obsLayoutPickerOptions(self.state.obsLayout),
 				{
 					id: 'requireProgramScene',
 					type: 'checkbox',
@@ -294,15 +300,16 @@ module.exports = async function (self) {
 				},
 			],
 			callback: ({ options }) => {
-				if (self.state.online === false || !options.layout) return false
+				const layoutId = resolveObsLayoutSelection(options)
+				if (self.state.online === false || !layoutId) return false
 				const activeByScene = self.state.obsLayout?.activeLayoutsByScene || {}
-				const layout = (self.state.obsLayout?.layouts || []).find((l) => l.id === options.layout)
+				const layout = (self.state.obsLayout?.layouts || []).find((l) => l.id === layoutId)
 				let matchedScene = ''
 				if (layout?.sceneName) {
 					if (activeByScene[layout.sceneName]?.id !== layout.id) return false
 					matchedScene = layout.sceneName
 				} else {
-					const entry = Object.entries(activeByScene).find(([, val]) => val?.id === options.layout)
+					const entry = Object.entries(activeByScene).find(([, val]) => val?.id === layoutId)
 					if (!entry) return false
 					matchedScene = entry[0]
 				}
@@ -348,23 +355,20 @@ module.exports = async function (self) {
 			type: 'boolean',
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [
-				{
-					id: 'preset',
-					type: 'dropdown',
-					label: 'Framing Preset',
-					choices: obsFramingPresetChoices(self.state.obsLayout),
-					default: obsFramingPresetChoices(self.state.obsLayout)[0].id,
-				},
+				...obsFramingPresetPickerOptions(self.state.obsLayout),
 				{
 					id: 'sourceName',
-					type: 'textinput',
+					type: 'dropdown',
 					label: 'Target OBS source override (optional; blank = preset default)',
+					choices: [{ id: '', label: '(Preset default source)' }, ...obsLayoutSourceChoices(self.state)],
 					default: '',
+					allowCustom: true,
 				},
 			],
 			callback: ({ options }) => {
-				if (self.state.online === false || !options.preset) return false
-				const preset = (self.state.obsLayout?.framingPresets || []).find((p) => p.id === options.preset)
+				const presetId = resolveObsFramingPresetSelection(options)
+				if (self.state.online === false || !presetId) return false
+				const preset = (self.state.obsLayout?.framingPresets || []).find((p) => p.id === presetId)
 				if (!preset) return false
 				const targetSource = String(options.sourceName || '').trim() || preset.sourceName
 				if (!targetSource) return false
@@ -556,11 +560,9 @@ module.exports = async function (self) {
 			type: 'boolean',
 			description: 'True while the page is enabled in the rotation',
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
-			options: [
-				{ id: 'page', type: 'dropdown', label: 'Page', choices: pageChoices(self), default: pageChoices(self)[0].id },
-			],
+			options: pagePickerOptions(self),
 			callback: ({ options }) => {
-				const { overlay, page } = splitPage(options.page)
+				const { overlay, page } = resolvePageSelection(options)
 				const p = self.state.pages[overlay]?.pages.find((x) => x.id === page)
 				return !!p && p.enabled !== false
 			},
@@ -569,11 +571,9 @@ module.exports = async function (self) {
 			name: 'Overlay page: currently showing',
 			type: 'boolean',
 			defaultStyle: { bgcolor: RED, color: WHITE },
-			options: [
-				{ id: 'page', type: 'dropdown', label: 'Page', choices: pageChoices(self), default: pageChoices(self)[0].id },
-			],
+			options: pagePickerOptions(self),
 			callback: ({ options }) => {
-				const { overlay, page } = splitPage(options.page)
+				const { overlay, page } = resolvePageSelection(options)
 				return self.state.pages[overlay]?.page === page
 			},
 		},

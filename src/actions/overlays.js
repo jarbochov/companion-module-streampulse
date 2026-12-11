@@ -1,8 +1,8 @@
 const {
 	overlayChoices,
-	pageChoices,
 	pagedOverlayChoices,
-	splitPage,
+	pagePickerOptions,
+	resolvePageSelection,
 	slideshowChoices,
 	videoChoices,
 	cutoutChoices,
@@ -39,20 +39,18 @@ module.exports = function (self, run) {
 		},
 		page_goto: {
 			name: 'Overlay: Show page by name',
-			description: 'Switch a multi-page custom overlay directly to a specific page',
-			options: [
-				{ id: 'page', type: 'dropdown', label: 'Page', choices: pageChoices(self), default: pageChoices(self)[0].id },
-			],
+			description: 'Switch a multi-page custom overlay directly to a specific page (pick Overlay, then Page)',
+			options: pagePickerOptions(self),
 			callback: async ({ options }) => {
-				const { overlay, page } = splitPage(options.page)
+				const { overlay, page } = resolvePageSelection(options)
 				return run(() => self.api.pageAction(overlay, 'goto', { page }))()
 			},
 		},
 		page_set_enabled: {
 			name: 'Overlay: Enable or disable page',
-			description: 'Include, exclude, or toggle a page in a multi-page overlay rotation',
+			description: 'Include, exclude, or toggle a page in a multi-page overlay rotation (pick Overlay, then Page)',
 			options: [
-				{ id: 'page', type: 'dropdown', label: 'Page', choices: pageChoices(self), default: pageChoices(self)[0].id },
+				...pagePickerOptions(self),
 				{
 					id: 'action',
 					type: 'dropdown',
@@ -66,7 +64,7 @@ module.exports = function (self, run) {
 				},
 			],
 			callback: async ({ options }) => {
-				const { overlay, page } = splitPage(options.page)
+				const { overlay, page } = resolvePageSelection(options)
 				return run(() => self.api.pageAction(overlay, options.action, { page }))()
 			},
 		},

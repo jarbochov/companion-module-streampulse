@@ -1,4 +1,12 @@
-const { setOption, trackerChoices, entryFieldChoices } = require('../variable-sets')
+const {
+	setOption,
+	setEntryPickerOptions,
+	resolveSetEntrySelection,
+	setSlotPickerOptions,
+	resolveSetSlotSelection,
+	trackerChoices,
+	entryFieldChoices,
+} = require('../variable-sets')
 
 module.exports = function (self, run) {
 	const text = (id, label, defaultValue = '') => ({
@@ -8,18 +16,38 @@ module.exports = function (self, run) {
 		default: defaultValue,
 		useVariables: true,
 	})
-	const slot = (label = 'Slot number or name') => text('slot', label, '1')
+	const slotPicker = (opts = {}) => setSlotPickerOptions(self, opts)
+	const entryPicker = (opts = {}) => setEntryPickerOptions(self, opts)
 	const entry = (label = 'Entry ID or label') => text('entry', label)
 	const control = (set, action, body) => {
 		if (!set) throw new Error('Select a Variable Set')
 		return self.api.variableSetControl(set, action, body)
+	}
+	const resolveField = async (options, field) => {
+		if (field === 'entry') {
+			const raw = resolveSetEntrySelection(options)
+			return self.parseVariablesInString(raw)
+		}
+		if (field === 'slot') {
+			const raw = resolveSetSlotSelection(options)
+			return self.parseVariablesInString(raw)
+		}
+		if (field === 'from') {
+			const raw = resolveSetSlotSelection(options, { idPrefix: 'fromSlot', manualId: 'from' })
+			return self.parseVariablesInString(raw)
+		}
+		if (field === 'to') {
+			const raw = resolveSetSlotSelection(options, { idPrefix: 'toSlot', manualId: 'to' })
+			return self.parseVariablesInString(raw)
+		}
+		return self.parseVariablesInString(String(options[field] ?? ''))
 	}
 	const call =
 		(action, fields = []) =>
 		async ({ options }) =>
 			run(async () => {
 				const body = {}
-				for (const field of fields) body[field] = await self.parseVariablesInString(String(options[field] ?? ''))
+				for (const field of fields) body[field] = await resolveField(options, field)
 				await control(options.set, action, body)
 			})()
 	const simple = (name, action, options = [], fields = []) => ({
@@ -90,8 +118,9 @@ module.exports = function (self, run) {
 		const value = await parsed(options.expected)
 		if (value.trim()) body.expected = normalize(parseJson(value, 'Expected value'))
 	}
-	const entryId = async (options) => {
-		const id = await parsed(options.entry)
+	const entryId = async (options, usePicker = false) => {
+		const raw = usePicker ? resolveSetEntrySelection(options) : String(options.entry ?? '')
+		const id = await parsed(raw)
 		if (!id.trim()) throw new Error('Enter an entry ID')
 		return id
 	}
@@ -153,7 +182,7 @@ module.exports = function (self, run) {
 		description: 'Atomically update one entry using a JSON patch and optional expected whole entry',
 		options: [
 			setOption(self),
-			entry('Entry ID'),
+			...entryPicker({ label: 'Entry' }),
 			text('patch', 'Entry patch (JSON object)', '{"values":{}}'),
 			text('expected', 'Expected whole entry (optional JSON object)'),
 		],
@@ -176,7 +205,7 @@ module.exports = function (self, run) {
 					if (Object.hasOwn(patch, key)) patch[key] = fieldValue(set, 'property', key, patch[key], key)
 				}
 				if (Object.hasOwn(patch, 'tiers') && !Array.isArray(patch.tiers)) throw new Error('Tiers must be an array')
-				const body = { entry: await entryId(options), patch }
+				const body = { entry: await entryId(options, true), patch }
 				await expected(options, body, (value) => object(value, 'Expected whole entry'))
 				await control(options.set, 'entry/update', body)
 			})(),
@@ -205,14 +234,14 @@ module.exports = function (self, run) {
 		description: 'Remove a roster entry when it has no blocking dependencies',
 		options: [
 			setOption(self),
-			entry('Entry ID'),
+			...entryPicker({ label: 'Entry' }),
 			text('expected', 'Expected whole entry (optional JSON object)'),
 			{ id: 'confirm', type: 'checkbox', label: 'Confirm removal', default: false },
 		],
 		callback: async ({ options }) =>
 			run(async () => {
 				if (!options.confirm) throw new Error('Confirm entry removal')
-				const body = { entry: await entryId(options) }
+				const body = { entry: await entryId(options, true) }
 				await expected(options, body, (value) => object(value, 'Expected whole entry'))
 				await control(options.set, 'entry/remove', body)
 			})(),
@@ -277,16 +306,36 @@ module.exports = function (self, run) {
 		}
 	}
 	return {
-		variable_set_assign: simple('Assign entry', 'assign', [slot(), entry()], ['slot', 'entry']),
-		variable_set_clear: simple('Clear slot', 'clear', [slot('Slot number, name or all')], ['slot']),
-		variable_set_next: simple('Select next entry', 'next', [slot()], ['slot']),
-		variable_set_prev: simple('Select previous entry', 'prev', [slot()], ['slot']),
+		variable_set_assign: simple('Assign entry', 'assign', [...slotPicker(), ...entryPicker()], ['slot', 'entry']),
+		variable_set_clear: simple(
+			'Clear slot',
+			'clear',
+			slotPicker({ includeAll: true, manualLabel: 'Manual / variable slot override (number, name, or all)' }),
+			['slot'],
+		),
+		variable_set_next: simple('Select next entry', 'next', slotPicker(), ['slot']),
+		variable_set_prev: simple('Select previous entry', 'prev', slotPicker(), ['slot']),
 		variable_set_advance: queueMove('Advance queue', 'advance'),
 		variable_set_rewind: queueMove('Rewind queue', 'rewind'),
 		variable_set_swap: simple(
 			'Swap slots',
 			'swap',
-			[text('from', 'From slot number or name', '1'), text('to', 'To slot number or name', '2')],
+			[
+				...slotPicker({
+					idPrefix: 'fromSlot',
+					manualId: 'from',
+					label: 'From slot',
+					manualLabel: 'Manual / variable From slot override (optional)',
+					defaultSlotIndex: 0,
+				}),
+				...slotPicker({
+					idPrefix: 'toSlot',
+					manualId: 'to',
+					label: 'To slot',
+					manualLabel: 'Manual / variable To slot override (optional)',
+					defaultSlotIndex: 1,
+				}),
+			],
 			['from', 'to'],
 		),
 		variable_set_entry_set: entryField('set'),
@@ -299,7 +348,7 @@ module.exports = function (self, run) {
 			description: 'Toggle, enable or disable a roster entry for cycling and rotation',
 			options: [
 				setOption(self),
-				entry('Entry ID'),
+				...entryPicker({ label: 'Entry' }),
 				{
 					id: 'enabled',
 					type: 'dropdown',
@@ -314,7 +363,7 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(async () => {
-					const body = { entry: await self.parseVariablesInString(options.entry || '') }
+					const body = { entry: await self.parseVariablesInString(resolveSetEntrySelection(options)) }
 					if (options.enabled !== 'toggle') body.enabled = options.enabled === 'true'
 					await control(options.set, 'entry/toggle', body)
 				})(),
@@ -322,16 +371,21 @@ module.exports = function (self, run) {
 		variable_set_queue_add: simple(
 			'Add entry to slot queue',
 			'queue/add',
-			[slot(), entry('Entry ID')],
+			[...slotPicker(), ...entryPicker()],
 			['slot', 'entry'],
 		),
 		variable_set_queue_remove: simple(
 			'Remove entry from slot queue',
 			'queue/remove',
-			[slot(), text('index', 'Queue index (zero-based)', '0')],
+			[...slotPicker(), text('index', 'Queue index (zero-based)', '0')],
 			['slot', 'index'],
 		),
-		variable_set_queue_clear: simple('Clear slot queue', 'queue/clear', [slot('Slot number, name or all')], ['slot']),
+		variable_set_queue_clear: simple(
+			'Clear slot queue',
+			'queue/clear',
+			slotPicker({ includeAll: true, manualLabel: 'Manual / variable slot override (number, name, or all)' }),
+			['slot'],
+		),
 		variable_set_rotation_start: rotation('start', 'start'),
 		variable_set_rotation_stop: rotation('stop', 'stop'),
 		variable_set_rotation_toggle: rotation('toggle', 'toggle'),

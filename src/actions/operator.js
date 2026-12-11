@@ -12,6 +12,35 @@ function operatorRunbookChoices(state) {
 		: [{ id: '', label: '(no operator runbooks found)' }]
 }
 
+function escapeExpr(value) {
+	return String(value || '')
+		.replace(/\\/g, '\\\\')
+		.replace(/'/g, "\\'")
+}
+
+function runbookCueOptions(state) {
+	const runbooks = state?.runbooks || []
+	const opts = []
+	for (const rb of runbooks) {
+		const items = Array.isArray(rb.items) ? rb.items : []
+		const choices = items.length
+			? items.map((item, idx) => ({
+					id: item?.id ? String(item.id) : `__idx_${idx}`,
+					label: `${idx + 1}. ${item?.title || item?.label || item?.text || item?.id || `Cue ${idx + 1}`}`,
+				}))
+			: [{ id: '', label: '(no cues in runbook)' }]
+		opts.push({
+			id: `cue_${rb.id}`,
+			type: 'dropdown',
+			label: 'Cue',
+			choices,
+			default: choices[0]?.id ?? '',
+			isVisibleExpression: `$(options:targetType) == 'cue' && $(options:runbook) == '${escapeExpr(rb.id)}'`,
+		})
+	}
+	return opts
+}
+
 module.exports = function (self, run) {
 	const choices = operatorProfileChoices(self.state.operator)
 	const runbookChoices = operatorRunbookChoices(self.state.operator)
@@ -69,11 +98,15 @@ module.exports = function (self, run) {
 					type: 'dropdown',
 					label: 'Cue selector',
 					choices: [
+						{ id: 'cue', label: 'Select cue from runbook' },
 						{ id: 'index', label: '1-based cue index' },
 						{ id: 'itemId', label: 'Cue item ID' },
 					],
-					default: 'index',
+					default: (self.state.operator?.runbooks || []).some((rb) => Array.isArray(rb.items) && rb.items.length)
+						? 'cue'
+						: 'index',
 				},
+				...runbookCueOptions(self.state.operator),
 				{
 					id: 'index',
 					type: 'number',
@@ -81,7 +114,7 @@ module.exports = function (self, run) {
 					default: 1,
 					min: 1,
 					max: 200,
-					isVisible: (options) => options.targetType !== 'itemId',
+					isVisible: (options) => options.targetType === 'index' || !options.targetType,
 				},
 				{
 					id: 'itemId',
@@ -109,7 +142,16 @@ module.exports = function (self, run) {
 					const target = customRb || String(options.runbook || '').trim()
 					if (!target) throw new Error('Select a runbook or provide a runbook ID/name')
 					const body = {}
-					if (options.targetType === 'itemId') {
+					if (options.targetType === 'cue') {
+						const cueKey = `cue_${String(options.runbook || '').trim()}`
+						const rawCue = String(options[cueKey] || '').trim()
+						if (!rawCue) throw new Error('Select a cue from the runbook')
+						if (rawCue.startsWith('__idx_')) {
+							body.index = Number(rawCue.slice(6))
+						} else {
+							body.itemId = rawCue
+						}
+					} else if (options.targetType === 'itemId') {
 						const itemId = (await self.parseVariablesInString(String(options.itemId || ''))).trim()
 						if (!itemId) throw new Error('Cue item ID is required')
 						body.itemId = itemId

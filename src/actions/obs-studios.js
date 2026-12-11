@@ -113,6 +113,28 @@ function layoutPlacementChoices(state) {
 	]
 }
 
+function escapeExpr(value) {
+	return String(value || '')
+		.replace(/\\/g, '\\\\')
+		.replace(/'/g, "\\'")
+}
+
+function optionKey(prefix, value) {
+	const str = String(value || '')
+	const slug =
+		str
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '_')
+			.replace(/^_|_$/g, '')
+			.slice(0, 24) || 'item'
+	let hash = 2166136261
+	for (let i = 0; i < str.length; i++) {
+		hash ^= str.charCodeAt(i)
+		hash = Math.imul(hash, 16777619)
+	}
+	return `${prefix}_${slug}_${(hash >>> 0).toString(36).slice(0, 5)}`
+}
+
 function slotInputChoices(state) {
 	const choices = []
 	for (const slot of state?.sourceSlots || []) {
@@ -180,6 +202,249 @@ function resolveSlotSourceSelection(options) {
 		}
 	}
 	return null
+}
+
+function slotCropPickerOptions(obsLayout) {
+	const slotChoices = slotOnlyChoices(obsLayout)
+	const opts = [
+		{
+			id: 'cropSlot',
+			type: 'dropdown',
+			label: 'Source Slot',
+			choices: slotChoices,
+			default: slotChoices[0].id,
+			isVisibleExpression: "$(options:mode) == 'slot'",
+		},
+	]
+	for (const slot of obsLayout?.sourceSlots || []) {
+		const choices = (slot.sources || [])
+			.filter((s) => s?.sourceName)
+			.map((s) => ({ id: s.sourceName, label: s.sourceName }))
+		const escapedId = escapeExpr(slot.id)
+		opts.push({
+			id: `crop_source_${slot.id}`,
+			type: 'dropdown',
+			label: 'Slot input',
+			choices: choices.length ? choices : [{ id: '', label: '(no inputs in slot)' }],
+			default: choices[0]?.id ?? '',
+			isVisibleExpression: `$(options:mode) == 'slot' && $(options:cropSlot) == '${escapedId}'`,
+		})
+	}
+	return opts
+}
+
+function resolveSlotCropSelection(options) {
+	const slotId = String(options?.cropSlot || '').trim()
+	if (slotId) {
+		const key = `crop_source_${slotId}`
+		if (Object.prototype.hasOwnProperty.call(options || {}, key)) {
+			const sourceName = String(options[key] || '').trim()
+			if (sourceName) return [slotId, sourceName]
+		}
+	}
+	if (options?.slotInput) {
+		try {
+			const parsed = JSON.parse(options.slotInput)
+			if (Array.isArray(parsed) && parsed[0] && parsed[1]) return [parsed[0], parsed[1]]
+		} catch {
+			// ignore malformed legacy option
+		}
+	}
+	return null
+}
+
+function layoutPickerOptions(obsLayout) {
+	const layouts = obsLayout?.layouts || []
+	const allChoices = layoutChoices(obsLayout)
+	const byScene = new Map()
+	for (const layout of layouts) {
+		const scn = String(layout?.sceneName || '').trim()
+		if (!scn) continue
+		if (!byScene.has(scn)) byScene.set(scn, [])
+		byScene.get(scn).push(layout)
+	}
+	const sceneNames = [...byScene.keys()].sort((a, b) => a.localeCompare(b))
+	const opts = []
+	if (sceneNames.length > 1) {
+		opts.push({
+			id: 'sceneFilter',
+			type: 'dropdown',
+			label: 'Scene filter',
+			choices: [{ id: '', label: '(All scenes)' }, ...sceneNames.map((s) => ({ id: s, label: s }))],
+			default: '',
+		})
+	}
+	opts.push({
+		id: 'layout',
+		type: 'dropdown',
+		label: 'Saved Layout',
+		choices: allChoices,
+		default: allChoices[0].id,
+		...(sceneNames.length > 1 ? { isVisibleExpression: '!$(options:sceneFilter)' } : {}),
+	})
+	if (sceneNames.length > 1) {
+		for (const scn of sceneNames) {
+			const choices = byScene.get(scn).map((l) => ({ id: l.id, label: l.name || l.id }))
+			opts.push({
+				id: optionKey('layout_scene', scn),
+				type: 'dropdown',
+				label: 'Saved Layout',
+				choices,
+				default: choices[0]?.id ?? '',
+				isVisibleExpression: `$(options:sceneFilter) == '${escapeExpr(scn)}'`,
+			})
+		}
+	}
+	return opts
+}
+
+function resolveLayoutSelection(options) {
+	const scn = String(options?.sceneFilter || '').trim()
+	if (scn) {
+		const key = optionKey('layout_scene', scn)
+		if (Object.prototype.hasOwnProperty.call(options || {}, key) && options[key]) {
+			return String(options[key])
+		}
+	}
+	return String(options?.layout || '')
+}
+
+function framingPresetPickerOptions(obsLayout) {
+	const presets = obsLayout?.framingPresets || []
+	const allChoices = framingPresetChoices(obsLayout)
+	const byScope = new Map()
+	for (const p of presets) {
+		const scope = p.sourceName ? String(p.sourceName) : '__global__'
+		if (!byScope.has(scope)) byScope.set(scope, [])
+		byScope.get(scope).push(p)
+	}
+	const scopes = [...byScope.keys()].sort((a, b) => {
+		if (a === '__global__') return -1
+		if (b === '__global__') return 1
+		return a.localeCompare(b)
+	})
+	const opts = []
+	if (scopes.length > 1) {
+		opts.push({
+			id: 'presetScope',
+			type: 'dropdown',
+			label: 'Preset filter (source / global)',
+			choices: [
+				{ id: '', label: '(All framing presets)' },
+				...scopes.map((sc) => ({ id: sc, label: sc === '__global__' ? 'Global presets' : sc })),
+			],
+			default: '',
+		})
+	}
+	opts.push({
+		id: 'preset',
+		type: 'dropdown',
+		label: 'Framing Preset',
+		choices: allChoices,
+		default: allChoices[0].id,
+		...(scopes.length > 1 ? { isVisibleExpression: '!$(options:presetScope)' } : {}),
+	})
+	if (scopes.length > 1) {
+		for (const sc of scopes) {
+			const choices = byScope.get(sc).map((p) => {
+				const cropTag =
+					p.cropLeft || p.cropRight || p.cropTop || p.cropBottom
+						? ` · Crop ${p.cropLeft || 0}/${p.cropRight || 0}/${p.cropTop || 0}/${p.cropBottom || 0}`
+						: ''
+				const rotTag = p.rotation ? ` · ${p.rotation}°` : ''
+				const flipTag =
+					p.flipH || p.flipV ? ` · Flip ${[p.flipH ? 'H' : '', p.flipV ? 'V' : ''].filter(Boolean).join('/')}` : ''
+				return {
+					id: p.id,
+					label: `${p.name} (${p.ratio || 'native'}${cropTag}${rotTag}${flipTag})`,
+				}
+			})
+			opts.push({
+				id: optionKey('preset_scope', sc),
+				type: 'dropdown',
+				label: 'Framing Preset',
+				choices,
+				default: choices[0]?.id ?? '',
+				isVisibleExpression: `$(options:presetScope) == '${escapeExpr(sc)}'`,
+			})
+		}
+	}
+	return opts
+}
+
+function resolveFramingPresetSelection(options) {
+	const sc = String(options?.presetScope || '').trim()
+	if (sc) {
+		const key = optionKey('preset_scope', sc)
+		if (Object.prototype.hasOwnProperty.call(options || {}, key) && options[key]) {
+			return String(options[key])
+		}
+	}
+	return String(options?.preset || '')
+}
+
+function placementPickerOptions(state) {
+	const allChoices = layoutPlacementChoices(state)
+	const byScene = new Map()
+	for (const choice of allChoices) {
+		if (!choice.id) continue
+		try {
+			const [sceneName, containerName, , sourceName] = JSON.parse(choice.id)
+			if (!sceneName) continue
+			if (!byScene.has(sceneName)) byScene.set(sceneName, [])
+			const shortLabel =
+				containerName && containerName !== sceneName ? `${containerName} / ${sourceName}` : sourceName
+			byScene.get(sceneName).push({ id: choice.id, label: shortLabel })
+		} catch {
+			// skip
+		}
+	}
+	const scenes = [...byScene.keys()].sort((a, b) => a.localeCompare(b))
+	const opts = []
+	if (scenes.length > 1) {
+		opts.push({
+			id: 'placementScene',
+			type: 'dropdown',
+			label: 'Scene filter',
+			choices: [{ id: '', label: '(All scenes / manual)' }, ...scenes.map((s) => ({ id: s, label: s }))],
+			default: '',
+			isVisibleExpression: "$(options:mode) == 'placement'",
+		})
+	}
+	opts.push({
+		id: 'placement',
+		type: 'dropdown',
+		label: 'Saved scene placement',
+		choices: allChoices,
+		default: '',
+		isVisibleExpression:
+			scenes.length > 1 ? "$(options:mode) == 'placement' && !$(options:placementScene)" : "$(options:mode) == 'placement'",
+	})
+	if (scenes.length > 1) {
+		for (const scn of scenes) {
+			const choices = [{ id: '', label: '(manual scene and item)' }, ...byScene.get(scn)]
+			opts.push({
+				id: optionKey('placement_scene', scn),
+				type: 'dropdown',
+				label: 'Saved scene placement',
+				choices,
+				default: choices[1]?.id ?? '',
+				isVisibleExpression: `$(options:mode) == 'placement' && $(options:placementScene) == '${escapeExpr(scn)}'`,
+			})
+		}
+	}
+	return opts
+}
+
+function resolvePlacementSelection(options) {
+	const scn = String(options?.placementScene || '').trim()
+	if (scn) {
+		const key = optionKey('placement_scene', scn)
+		if (Object.prototype.hasOwnProperty.call(options || {}, key)) {
+			return String(options[key] || '')
+		}
+	}
+	return String(options?.placement || '')
 }
 
 function sceneChoices(state, inactiveId = 'none') {
@@ -416,6 +681,8 @@ module.exports = function (self, run) {
 					label: 'Border profile (used when no sources selected)',
 					choices: profileChoices(self.state.obsBorders),
 					default: profileChoices(self.state.obsBorders)[0].id,
+					isVisible: (options) =>
+						(!Array.isArray(options.targets) || options.targets.length === 0) && !String(options.target || '').trim(),
 				},
 				{
 					id: 'enabled',
@@ -550,6 +817,8 @@ module.exports = function (self, run) {
 					label: 'Border profile (used when no sources selected)',
 					choices: profileChoices(self.state.obsBorders),
 					default: profileChoices(self.state.obsBorders)[0].id,
+					isVisible: (options) =>
+						(!Array.isArray(options.targets) || options.targets.length === 0) && !String(options.target || '').trim(),
 				},
 				{
 					id: 'target',
@@ -610,13 +879,7 @@ module.exports = function (self, run) {
 			description:
 				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Canvas-edge effects require the current OBS Lua helper; their timing is independent of the movement override.',
 			options: [
-				{
-					id: 'layout',
-					type: 'dropdown',
-					label: 'Saved Layout',
-					choices: layoutChoices(self.state.obsLayout),
-					default: layoutChoices(self.state.obsLayout)[0].id,
-				},
+				...layoutPickerOptions(self.state.obsLayout),
 				{
 					id: 'durationMs',
 					type: 'number',
@@ -628,8 +891,9 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(() => {
-					if (!options.layout) throw new Error('Select a saved OBS layout first')
-					const body = { id: options.layout }
+					const layoutId = resolveLayoutSelection(options)
+					if (!layoutId) throw new Error('Select a saved OBS layout first')
+					const body = { id: layoutId }
 					if (Number(options.durationMs) > 0) body.durationMs = Number(options.durationMs)
 					return self.api.request('/api/obs-layout/layouts/apply', {
 						method: 'POST',
@@ -928,13 +1192,7 @@ module.exports = function (self, run) {
 			description:
 				'Recall a saved Framing Preset (asymmetric crop, 0°/90°/180°/270° TATE rotation, Flip H/V, aspect ratio, zoom & pan) on its default source or any target OBS source.',
 			options: [
-				{
-					id: 'preset',
-					type: 'dropdown',
-					label: 'Framing Preset',
-					choices: framingPresetChoices(self.state.obsLayout),
-					default: framingPresetChoices(self.state.obsLayout)[0].id,
-				},
+				...framingPresetPickerOptions(self.state.obsLayout),
 				...layoutSourceOptions(self.state, 'Manual / variable source override (optional; blank = preset default)'),
 				{
 					id: 'durationMs',
@@ -953,10 +1211,11 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(async () => {
-					if (!options.preset) throw new Error('Select a saved Framing preset first')
+					const presetId = resolveFramingPresetSelection(options)
+					if (!presetId) throw new Error('Select a saved Framing preset first')
 					const sourceOverride = await selectedLayoutSource(self, options)
 					const body = {
-						id: options.preset,
+						id: presetId,
 						...(sourceOverride ? { sourceName: sourceOverride } : {}),
 						...(options.replaceCrop === true ? { replaceCrop: true } : {}),
 					}
@@ -1082,14 +1341,7 @@ module.exports = function (self, run) {
 					...option,
 					isVisible: (options) => options.mode === 'gpu',
 				})),
-				{
-					id: 'placement',
-					type: 'dropdown',
-					label: 'Saved scene placement',
-					choices: layoutPlacementChoices(self.state),
-					default: '',
-					isVisible: (options) => options.mode === 'placement',
-				},
+				...placementPickerOptions(self.state),
 				...[
 					{ id: 'sceneName', label: 'Scene name' },
 					{ id: 'containerName', label: 'Group name (optional)' },
@@ -1100,7 +1352,7 @@ module.exports = function (self, run) {
 					label,
 					default: '',
 					useVariables: true,
-					isVisible: (options) => options.mode === 'placement' && !options.placement,
+					isVisible: (options) => options.mode === 'placement' && !resolvePlacementSelection(options),
 				})),
 				{
 					id: 'sceneItemId',
@@ -1108,16 +1360,9 @@ module.exports = function (self, run) {
 					label: 'OBS scene item ID',
 					default: -1,
 					min: -1,
-					isVisible: (options) => options.mode === 'placement' && !options.placement,
+					isVisible: (options) => options.mode === 'placement' && !resolvePlacementSelection(options),
 				},
-				{
-					id: 'slotInput',
-					type: 'dropdown',
-					label: 'Source Slot input',
-					choices: slotInputChoices(self.state.obsLayout),
-					default: '',
-					isVisible: (options) => options.mode === 'slot',
-				},
+				...slotCropPickerOptions(self.state.obsLayout),
 			],
 			callback: async ({ options }) =>
 				run(async () => {
@@ -1128,12 +1373,14 @@ module.exports = function (self, run) {
 						if (!sourceName) throw new Error('Select an OBS source')
 						body = { mode, sourceName }
 					} else if (mode === 'slot') {
-						if (!options.slotInput) throw new Error('Select a Source Slot input')
-						const [slotId, sourceName] = JSON.parse(options.slotInput)
+						const resolvedSlotCrop = resolveSlotCropSelection(options)
+						if (!resolvedSlotCrop) throw new Error('Select a Source Slot input')
+						const [slotId, sourceName] = resolvedSlotCrop
 						body = { mode, slotId, sourceName }
 					} else if (mode === 'placement') {
-						if (options.placement) {
-							const [sceneName, containerName, sceneItemId, sourceName] = JSON.parse(options.placement)
+						const placementVal = resolvePlacementSelection(options)
+						if (placementVal) {
+							const [sceneName, containerName, sceneItemId, sourceName] = JSON.parse(placementVal)
 							body = { mode, sceneName, containerName, sceneItemId, sourceName }
 						} else {
 							const sceneName = (await self.parseVariablesInString(String(options.sceneName || ''))).trim()
@@ -1161,6 +1408,14 @@ module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices
 module.exports.slotSourcePickerOptions = slotSourcePickerOptions
 module.exports.resolveSlotSourceSelection = resolveSlotSourceSelection
+module.exports.layoutPickerOptions = layoutPickerOptions
+module.exports.resolveLayoutSelection = resolveLayoutSelection
+module.exports.framingPresetPickerOptions = framingPresetPickerOptions
+module.exports.resolveFramingPresetSelection = resolveFramingPresetSelection
+module.exports.slotCropPickerOptions = slotCropPickerOptions
+module.exports.resolveSlotCropSelection = resolveSlotCropSelection
+module.exports.placementPickerOptions = placementPickerOptions
+module.exports.resolvePlacementSelection = resolvePlacementSelection
 module.exports.slotOnlyChoices = slotOnlyChoices
 module.exports.slotPresetChoices = slotPresetChoices
 module.exports.framingPresetChoices = framingPresetChoices
