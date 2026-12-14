@@ -66,7 +66,13 @@ function jobsFor(api, groups, wanted = []) {
 	add('discovery', async () => {
 		const data = await api.request('/api/variable-displays')
 		const list = Array.isArray(data?.displays) ? data.displays : []
-		return { bingoDisplays: list.filter((d) => d && (d.kind === 'bingo' || d.type === 'bingo')) }
+		return {
+			bingoDisplays: list.filter((d) => d && (d.kind === 'bingo' || d.type === 'bingo')),
+			checklistDisplays: list.filter((d) => d && (d.kind === 'checklist' || d.type === 'checklist')),
+			carouselDisplays: list.filter((d) => d && (d.kind === 'carousel' || d.type === 'carousel')),
+			carouselState: data?.carouselState && typeof data.carouselState === 'object' ? data.carouselState : {},
+			checklistState: data?.checklistState && typeof data.checklistState === 'object' ? data.checklistState : {},
+		}
 	})
 	add('discovery', async () => ({ matchupPresets: (await api.matchupPresets()).presets || [] }))
 	add('discovery', async () => ({ pollPresets: (await api.pollPresets()).presets || [] }))
@@ -248,6 +254,8 @@ function choiceSignature(state) {
 		(state.multiplayerBingo?.packs || []).map((pack) => [pack.id, pack.name]),
 		(state.multiplayerBingo?.activePack?.prompts || []).map((p) => (typeof p === 'string' ? p : p?.text || '')),
 		(state.bingoDisplays || []).map((d) => [d.id, d.name]),
+		(state.checklistDisplays || []).map((d) => [d.id, d.name]),
+		(state.carouselDisplays || []).map((d) => [d.id, d.name]),
 		(state.tournament?.matches || []).map((m) => [
 			m.id,
 			typeof m.entrant1 === 'object' ? m.entrant1?.name : m.entrant1,

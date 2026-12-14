@@ -45,6 +45,10 @@ function initialState() {
 		operator: null,
 		multiplayerBingo: null,
 		bingoDisplays: [],
+		checklistDisplays: [],
+		carouselDisplays: [],
+		carouselState: {},
+		checklistState: {},
 	}
 }
 
@@ -260,9 +264,13 @@ class ModuleInstance extends InstanceBase {
 					runbooks: data.runbooks,
 				},
 			})
-		} else if (msg.type === 'variable-displays-update' && Array.isArray(data.displays)) {
+		} else if ((msg.type === 'variable-displays' || msg.type === 'variable-displays-update') && Array.isArray(data.displays)) {
 			this.applyPatch({
 				bingoDisplays: data.displays.filter((d) => d && (d.kind === 'bingo' || d.type === 'bingo')),
+				checklistDisplays: data.displays.filter((d) => d && (d.kind === 'checklist' || d.type === 'checklist')),
+				carouselDisplays: data.displays.filter((d) => d && (d.kind === 'carousel' || d.type === 'carousel')),
+				...(data.carouselState && typeof data.carouselState === 'object' ? { carouselState: data.carouselState } : {}),
+				...(data.checklistState && typeof data.checklistState === 'object' ? { checklistState: data.checklistState } : {}),
 			})
 		} else if (msg.type === 'multiplayer-bingo-update' && data.session) {
 			this.applyPatch({ multiplayerBingo: data })
