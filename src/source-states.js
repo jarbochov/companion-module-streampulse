@@ -92,16 +92,27 @@ function animationOption() {
 
 function sourceStateActions(self, run) {
 	const snapshot = self.state.obsSourceStates
-	const option = (id, label) => stateOption(snapshot, id, label)
 	return {
 		obs_source_state_apply: {
 			name: 'OBS Layout: Apply source state',
-			description: 'Apply a saved state to its OBS scene item.',
-			options: [option('id', 'Source state'), animationOption()],
+			description:
+				'Apply a saved state for an OBS source across all scenes containing it, on the current live scene, or on a specific scene.',
+			options: [
+				sourceOption(snapshot),
+				stateNameOption(snapshot, 'name', 'State name'),
+				sceneScopeOption(snapshot, 'all'),
+				animationOption(),
+			],
 			callback: ({ options }) =>
 				run(() => {
-					if (!options.id) throw new Error('Select a source state first')
-					return self.api.sourceStateApply(options.id, options.animation)
+					const source = String(options.source || '').trim()
+					if (!source && options.id) {
+						return self.api.sourceStateApply(options.id, options.animation)
+					}
+					const name = String(options.name || '').trim()
+					if (!source) throw new Error('Select or enter an OBS source first')
+					if (!name) throw new Error('Select or enter a state name first')
+					return self.api.sourceStateApplyByName(source, name, options.scene || 'all', options.animation)
 				})(),
 		},
 		obs_source_state_cycle: {
@@ -136,54 +147,30 @@ function sourceStateActions(self, run) {
 		},
 		obs_source_state_toggle: {
 			name: 'OBS Layout: Toggle source states',
-			description: 'Toggle between two saved states for the same OBS scene item.',
-			options: [option('a', 'State A'), option('b', 'State B'), animationOption()],
-			callback: ({ options }) =>
-				run(() => {
-					if (!options.a || !options.b) throw new Error('Select both source states first')
-					const states = self.state.obsSourceStates?.states || []
-					const a = states.find((state) => state.id === options.a)
-					const b = states.find((state) => state.id === options.b)
-					if (a && b && !sameTarget(a, b)) throw new Error('Source states must target the same scene item and source')
-					return self.api.sourceStateToggle(options.a, options.b, options.animation)
-				})(),
-		},
-		obs_source_state_apply_active: {
-			name: 'OBS Layout: Apply source state on active scene',
-			description: 'Apply a named state for a source on whichever OBS scene is currently live, across all scenes, or on a specific scene.',
-			options: [
-				sourceOption(snapshot),
-				stateNameOption(snapshot, 'name', 'State name'),
-				sceneScopeOption(snapshot, 'active'),
-				animationOption(),
-			],
-			callback: ({ options }) =>
-				run(() => {
-					const source = String(options.source || '').trim()
-					const name = String(options.name || '').trim()
-					if (!source) throw new Error('Select or enter an OBS source first')
-					if (!name) throw new Error('Select or enter a state name first')
-					return self.api.sourceStateApplyByName(source, name, options.scene || 'active', options.animation)
-				})(),
-		},
-		obs_source_state_toggle_active: {
-			name: 'OBS Layout: Toggle source states on active scene',
-			description: 'Toggle between two named states for a source on whichever OBS scene is currently live, across all scenes, or on a specific scene.',
+			description:
+				'Toggle between two saved states for an OBS source across all scenes containing it, on the current live scene, or on a specific scene.',
 			options: [
 				sourceOption(snapshot),
 				stateNameOption(snapshot, 'nameA', 'State A name'),
 				stateNameOption(snapshot, 'nameB', 'State B name'),
-				sceneScopeOption(snapshot, 'active'),
+				sceneScopeOption(snapshot, 'all'),
 				animationOption(),
 			],
 			callback: ({ options }) =>
 				run(() => {
 					const source = String(options.source || '').trim()
+					if (!source && options.a && options.b) {
+						const states = self.state.obsSourceStates?.states || []
+						const a = states.find((state) => state.id === options.a)
+						const b = states.find((state) => state.id === options.b)
+						if (a && b && !sameTarget(a, b)) throw new Error('Source states must target the same scene item and source')
+						return self.api.sourceStateToggle(options.a, options.b, options.animation)
+					}
 					const nameA = String(options.nameA || '').trim()
 					const nameB = String(options.nameB || '').trim()
 					if (!source) throw new Error('Select or enter an OBS source first')
 					if (!nameA || !nameB) throw new Error('Select or enter both state names first')
-					return self.api.sourceStateToggleByName(source, nameA, nameB, options.scene || 'active', options.animation)
+					return self.api.sourceStateToggleByName(source, nameA, nameB, options.scene || 'all', options.animation)
 				})(),
 		},
 	}
