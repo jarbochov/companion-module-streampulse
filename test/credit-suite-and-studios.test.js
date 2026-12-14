@@ -261,8 +261,11 @@ test('OBS source states: active-scene actions and by-name feedback follow live p
 	await self.actions.obs_source_state_toggle_active.callback({
 		options: { source: 'Facecam', nameA: 'Corner', nameB: 'Full', scene: 'all', animation: 'default' },
 	})
-	await self.actions.obs_source_state_cycle_active.callback({
-		options: { source: 'Facecam', dir: 'next', animation: 'auto' },
+	await self.actions.obs_source_state_cycle.callback({
+		options: { source: 'Facecam', scene: 'all', dir: 'next', animation: 'auto' },
+	})
+	await self.actions.obs_source_state_cycle.callback({
+		options: { source: 'Facecam', scene: 'Gameplay', dir: 'prev', animation: 'auto' },
 	})
 
 	assert.deepEqual(
@@ -270,7 +273,8 @@ test('OBS source states: active-scene actions and by-name feedback follow live p
 		[
 			'/api/obs-layout/source-states/apply?source=Facecam&name=Corner&scene=active',
 			'/api/obs-layout/source-states/toggle?source=Facecam&nameA=Corner&nameB=Full&scene=all&animation=default',
-			'/api/obs-layout/source-states/cycle?source=Facecam&dir=next&scene=active',
+			'/api/obs-layout/source-states/cycle?source=Facecam&dir=next&scene=all',
+			'/api/obs-layout/source-states/cycle?source=Facecam&dir=prev&scene=Gameplay',
 		],
 	)
 })

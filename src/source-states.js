@@ -59,7 +59,10 @@ function stateNameOption(snapshot, id, label) {
 	return { id, type: 'dropdown', label, choices, default: choices[0].id, allowCustom: true }
 }
 
-function sceneScopeOption() {
+function sceneScopeOption(snapshot, defaultValue = 'active') {
+	const sceneNames = [
+		...new Set((snapshot?.states || []).map((state) => String(state?.sceneName || '').trim()).filter(Boolean)),
+	].sort((a, b) => a.localeCompare(b))
 	return {
 		id: 'scene',
 		type: 'dropdown',
@@ -67,8 +70,10 @@ function sceneScopeOption() {
 		choices: [
 			{ id: 'active', label: 'Current Live Scene (Program)' },
 			{ id: 'all', label: 'All Scenes Containing Source' },
+			...sceneNames.map((sceneName) => ({ id: sceneName, label: `Scene: ${sceneName}` })),
 		],
-		default: 'active',
+		default: defaultValue,
+		allowCustom: true,
 	}
 }
 
@@ -101,9 +106,11 @@ function sourceStateActions(self, run) {
 		},
 		obs_source_state_cycle: {
 			name: 'OBS Layout: Cycle source state',
-			description: 'Cycle through states for the reference state’s item in saved order.',
+			description:
+				'Cycle through saved states for an OBS source across all scenes containing it, on the current live scene, or on a specific scene.',
 			options: [
-				option('id', 'Reference state (identifies the target item)'),
+				sourceOption(snapshot),
+				sceneScopeOption(snapshot, 'all'),
 				{
 					id: 'dir',
 					type: 'dropdown',
@@ -118,9 +125,13 @@ function sourceStateActions(self, run) {
 			],
 			callback: ({ options }) =>
 				run(() => {
-					if (!options.id) throw new Error('Select a reference source state first')
 					if (!['next', 'prev'].includes(options.dir)) throw new Error('Select a valid direction')
-					return self.api.sourceStateCycle(options.id, options.dir, options.animation)
+					const source = String(options.source || '').trim()
+					if (!source && options.id) {
+						return self.api.sourceStateCycle(options.id, options.dir, options.animation)
+					}
+					if (!source) throw new Error('Select or enter an OBS source first')
+					return self.api.sourceStateCycleBySource(source, options.dir, options.scene || 'all', options.animation)
 				})(),
 		},
 		obs_source_state_toggle: {
@@ -139,8 +150,13 @@ function sourceStateActions(self, run) {
 		},
 		obs_source_state_apply_active: {
 			name: 'OBS Layout: Apply source state on active scene',
-			description: 'Apply a named state for a source on whichever OBS scene is currently live (or across all scenes).',
-			options: [sourceOption(snapshot), stateNameOption(snapshot, 'name', 'State name'), sceneScopeOption(), animationOption()],
+			description: 'Apply a named state for a source on whichever OBS scene is currently live, across all scenes, or on a specific scene.',
+			options: [
+				sourceOption(snapshot),
+				stateNameOption(snapshot, 'name', 'State name'),
+				sceneScopeOption(snapshot, 'active'),
+				animationOption(),
+			],
 			callback: ({ options }) =>
 				run(() => {
 					const source = String(options.source || '').trim()
@@ -152,12 +168,12 @@ function sourceStateActions(self, run) {
 		},
 		obs_source_state_toggle_active: {
 			name: 'OBS Layout: Toggle source states on active scene',
-			description: 'Toggle between two named states for a source on whichever OBS scene is currently live (or across all scenes).',
+			description: 'Toggle between two named states for a source on whichever OBS scene is currently live, across all scenes, or on a specific scene.',
 			options: [
 				sourceOption(snapshot),
 				stateNameOption(snapshot, 'nameA', 'State A name'),
 				stateNameOption(snapshot, 'nameB', 'State B name'),
-				sceneScopeOption(),
+				sceneScopeOption(snapshot, 'active'),
 				animationOption(),
 			],
 			callback: ({ options }) =>
@@ -168,31 +184,6 @@ function sourceStateActions(self, run) {
 					if (!source) throw new Error('Select or enter an OBS source first')
 					if (!nameA || !nameB) throw new Error('Select or enter both state names first')
 					return self.api.sourceStateToggleByName(source, nameA, nameB, options.scene || 'active', options.animation)
-				})(),
-		},
-		obs_source_state_cycle_active: {
-			name: 'OBS Layout: Cycle source states on active scene',
-			description: 'Cycle saved states for a source on whichever OBS scene is currently live.',
-			options: [
-				sourceOption(snapshot),
-				{
-					id: 'dir',
-					type: 'dropdown',
-					label: 'Direction',
-					choices: [
-						{ id: 'next', label: 'Next' },
-						{ id: 'prev', label: 'Previous' },
-					],
-					default: 'next',
-				},
-				animationOption(),
-			],
-			callback: ({ options }) =>
-				run(() => {
-					const source = String(options.source || '').trim()
-					if (!source) throw new Error('Select or enter an OBS source first')
-					if (!['next', 'prev'].includes(options.dir)) throw new Error('Select a valid direction')
-					return self.api.sourceStateCycleBySource(source, options.dir, 'active', options.animation)
 				})(),
 		},
 	}
