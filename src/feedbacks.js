@@ -13,7 +13,7 @@ const AMBER = 0xcc8800
 const BLUE = 0x1a73e8
 const WHITE = 0xffffff
 const { obsConnectionStatus, communityInsightsStatus } = require('./api')
-const { stateOption, sourceStateActive } = require('./source-states')
+const { stateOption, sourceOption, stateNameOption, sourceStateActive, sourceStateActiveByName } = require('./source-states')
 const { setOption, setEntryPickerOptions, resolveSetEntrySelection } = require('./variable-sets')
 const {
 	profileChoices: obsProfileChoices,
@@ -123,6 +123,16 @@ module.exports = async function (self) {
 			defaultStyle: { bgcolor: GREEN, color: WHITE },
 			options: [stateOption(self.state.obsSourceStates, 'id', 'Source state')],
 			callback: ({ options }) => sourceStateActive(self, options.id),
+		},
+		obs_source_state_active_by_name: {
+			name: 'OBS Layout: source state active on live scene',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				sourceOption(self.state.obsSourceStates),
+				stateNameOption(self.state.obsSourceStates, 'name', 'State name'),
+			],
+			callback: ({ options }) => sourceStateActiveByName(self, options.source, options.name),
 		},
 		obs_connected: {
 			name: 'OBS: connected',

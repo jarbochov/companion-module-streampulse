@@ -209,6 +209,71 @@ test('OBS source states use live shared polling and clear stale snapshots on fai
 	client.request = async (path) => path
 	assert.equal(await client.sourceStates(), '/api/obs-layout/source-states/status')
 })
+
+test('OBS source states: active-scene actions and by-name feedback follow live program scene', async () => {
+	const { self, requests } = createMock()
+	self.api = new StreamPulseApi('localhost', 3000)
+	self.api.request = async (path, opts) => {
+		requests.push({ path, opts })
+		return { ok: true }
+	}
+	self.state.obsSourceStates = {
+		enabled: true,
+		obsConnected: true,
+		currentSceneName: 'Gameplay',
+		states: [
+			{ id: 's1', sceneName: 'Just Chatting', sourceName: 'Facecam', sceneItemId: 10, name: 'Corner' },
+			{ id: 's2', sceneName: 'Just Chatting', sourceName: 'Facecam', sceneItemId: 10, name: 'Full' },
+			{ id: 's3', sceneName: 'Gameplay', sourceName: 'Facecam', sceneItemId: 22, name: 'Corner' },
+			{ id: 's4', sceneName: 'Gameplay', sourceName: 'Facecam', sceneItemId: 22, name: 'Full' },
+		],
+		items: [
+			{ sceneName: 'Just Chatting', sourceName: 'Facecam', sceneItemId: 10, status: 'active', activeStateIds: ['s2'] },
+			{ sceneName: 'Gameplay', sourceName: 'Facecam', sceneItemId: 22, status: 'active', activeStateIds: ['s3'] },
+		],
+	}
+	defineActions(self)
+	defineFeedbacks(self)
+
+	assert.equal(
+		self.feedbacks.obs_source_state_active_by_name.callback({ options: { source: 'Facecam', name: 'Corner' } }),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_state_active_by_name.callback({ options: { source: 'Facecam', name: 'Full' } }),
+		false,
+	)
+
+	// Switching live scene flips the feedback automatically
+	self.state.obsSourceStates.currentSceneName = 'Just Chatting'
+	assert.equal(
+		self.feedbacks.obs_source_state_active_by_name.callback({ options: { source: 'Facecam', name: 'Full' } }),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_state_active_by_name.callback({ options: { source: 'Facecam', name: 'Corner' } }),
+		false,
+	)
+
+	await self.actions.obs_source_state_apply_active.callback({
+		options: { source: 'Facecam', name: 'Corner', scene: 'active', animation: 'auto' },
+	})
+	await self.actions.obs_source_state_toggle_active.callback({
+		options: { source: 'Facecam', nameA: 'Corner', nameB: 'Full', scene: 'all', animation: 'default' },
+	})
+	await self.actions.obs_source_state_cycle_active.callback({
+		options: { source: 'Facecam', dir: 'next', animation: 'auto' },
+	})
+
+	assert.deepEqual(
+		requests.map((r) => r.path),
+		[
+			'/api/obs-layout/source-states/apply?source=Facecam&name=Corner&scene=active',
+			'/api/obs-layout/source-states/toggle?source=Facecam&nameA=Corner&nameB=Full&scene=all&animation=default',
+			'/api/obs-layout/source-states/cycle?source=Facecam&dir=next&scene=active',
+		],
+	)
+})
 test('Credit Suite: actions, variables, feedbacks, presets and choiceSignature follow live state', async () => {
 	const { self, requests } = createMock()
 	defineActions(self)

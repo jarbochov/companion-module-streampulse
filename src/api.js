@@ -66,6 +66,40 @@ class StreamPulseApi {
 			{ method: 'POST' },
 		)
 	}
+	sourceStateApplyByName(source, name, scene = 'active', animation) {
+		return this.request(
+			`/api/obs-layout/source-states/apply?${new URLSearchParams({
+				source,
+				name,
+				scene: scene || 'active',
+				...(animation === 'default' ? { animation } : {}),
+			})}`,
+			{ method: 'POST' },
+		)
+	}
+	sourceStateCycleBySource(source, dir, scene = 'active', animation) {
+		return this.request(
+			`/api/obs-layout/source-states/cycle?${new URLSearchParams({
+				source,
+				dir,
+				scene: scene || 'active',
+				...(animation === 'default' ? { animation } : {}),
+			})}`,
+			{ method: 'POST' },
+		)
+	}
+	sourceStateToggleByName(source, nameA, nameB, scene = 'active', animation) {
+		return this.request(
+			`/api/obs-layout/source-states/toggle?${new URLSearchParams({
+				source,
+				nameA,
+				nameB,
+				scene: scene || 'active',
+				...(animation === 'default' ? { animation } : {}),
+			})}`,
+			{ method: 'POST' },
+		)
+	}
 
 	overlays() {
 		return this.request('/api/custom-overlays')
