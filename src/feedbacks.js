@@ -24,6 +24,8 @@ const {
 	resolveLayoutSelection: resolveObsLayoutSelection,
 	slotSourcePickerOptions: obsSlotSourcePickerOptions,
 	resolveSlotSourceSelection: resolveObsSlotSourceSelection,
+	poolSourcePickerOptions: obsPoolSourcePickerOptions,
+	resolvePoolSourceSelection: resolveObsPoolSourceSelection,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
 	framingPresetPickerOptions: obsFramingPresetPickerOptions,
@@ -265,6 +267,34 @@ module.exports = async function (self) {
 				if (!slot) return false
 				if (resolved.sourceName !== '') return String(slot.selectedSource || '') === resolved.sourceName
 				return String(slot.selectedSource || '') === '' && (slot.emptyMode || 'hidden') === resolved.emptyMode
+			},
+		},
+		obs_source_pool_input_enabled: {
+			name: 'OBS Layout: Source pool input enabled / disabled',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				...obsPoolSourcePickerOptions(self.state.obsLayout),
+				{
+					id: 'state',
+					type: 'dropdown',
+					label: 'Match when input is',
+					choices: [
+						{ id: 'enabled', label: 'Enabled' },
+						{ id: 'disabled', label: 'Disabled' },
+					],
+					default: 'enabled',
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false) return false
+				const resolved = resolveObsPoolSourceSelection(options)
+				if (!resolved) return false
+				const pool = (self.state.obsLayout?.sourcePools || []).find((p) => p.id === resolved.poolId)
+				const src = (pool?.sources || []).find((s) => s.sourceName === resolved.sourceName)
+				if (!src) return false
+				const isDisabled = Boolean(src.disabled)
+				return options.state === 'disabled' ? isDisabled : !isDisabled
 			},
 		},
 		obs_source_slot_mode: {

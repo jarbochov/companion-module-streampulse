@@ -149,6 +149,52 @@ function slotInputChoices(state) {
 	return [{ id: '', label: '(select a slot input)' }, ...choices]
 }
 
+function poolOnlyChoices(obsLayout) {
+	const pools = obsLayout?.sourcePools || []
+	return pools.length
+		? pools.map((pool) => ({ id: pool.id, label: pool.name || pool.id }))
+		: [{ id: '', label: '(no source pools found)' }]
+}
+
+function poolSourcePickerOptions(obsLayout) {
+	const poolChoices = poolOnlyChoices(obsLayout)
+	const opts = [
+		{
+			id: 'pool',
+			type: 'dropdown',
+			label: 'Source Pool',
+			choices: poolChoices,
+			default: poolChoices[0].id,
+		},
+	]
+	for (const pool of obsLayout?.sourcePools || []) {
+		const choices = (pool.sources || [])
+			.filter((s) => s?.sourceName)
+			.map((s) => ({ id: s.sourceName, label: s.sourceName }))
+		const safeChoices = choices.length ? choices : [{ id: '', label: '(no inputs in pool)' }]
+		const escapedId = String(pool.id || '').replace(/'/g, "\\'")
+		opts.push({
+			id: `pool_source_${pool.id}`,
+			type: 'dropdown',
+			label: 'Pool Input',
+			choices: safeChoices,
+			default: safeChoices[0].id,
+			isVisibleExpression: `$(options:pool) == '${escapedId}'`,
+		})
+	}
+	return opts
+}
+
+function resolvePoolSourceSelection(options) {
+	const poolId = String(options?.pool || '').trim()
+	if (!poolId) return null
+	const key = `pool_source_${poolId}`
+	const sourceName = Object.prototype.hasOwnProperty.call(options || {}, key)
+		? String(options[key] ?? '').trim()
+		: String(options?.sourceName || options?.source || '').trim()
+	return sourceName ? { poolId, sourceName } : null
+}
+
 function slotSourcePickerOptions(obsLayout) {
 	const slotChoices = slotOnlyChoices(obsLayout)
 	const opts = [
@@ -901,6 +947,38 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_source_pool_toggle_source: {
+			name: 'OBS Layout: Enable / Disable source pool input',
+			description:
+				'Enable, disable, or toggle an input inside a Source Pool without removing it or losing its fit/crop/audio settings. Disabled inputs are skipped during Cycle and hidden from slot switchers.',
+			options: [
+				...poolSourcePickerOptions(self.state.obsLayout),
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Action',
+					choices: [
+						{ id: 'toggle', label: 'Toggle (Enable / Disable)' },
+						{ id: 'enable', label: 'Enable' },
+						{ id: 'disable', label: 'Disable' },
+					],
+					default: 'toggle',
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					const resolved = resolvePoolSourceSelection(options)
+					if (!resolved) throw new Error('Select a configured Source Pool and input first')
+					return self.api.request('/api/obs-layout/source-pools/toggle-source', {
+						method: 'POST',
+						body: {
+							poolId: resolved.poolId,
+							sourceName: resolved.sourceName,
+							mode: options.mode || 'toggle',
+						},
+					})
+				})(),
+		},
 		obs_layout_source_slot: {
 			name: 'OBS Layout: Select source slot input',
 			description:
@@ -1408,6 +1486,9 @@ module.exports.layoutChoices = layoutChoices
 module.exports.sourceSlotChoices = sourceSlotChoices
 module.exports.slotSourcePickerOptions = slotSourcePickerOptions
 module.exports.resolveSlotSourceSelection = resolveSlotSourceSelection
+module.exports.poolOnlyChoices = poolOnlyChoices
+module.exports.poolSourcePickerOptions = poolSourcePickerOptions
+module.exports.resolvePoolSourceSelection = resolvePoolSourceSelection
 module.exports.layoutPickerOptions = layoutPickerOptions
 module.exports.resolveLayoutSelection = resolveLayoutSelection
 module.exports.framingPresetPickerOptions = framingPresetPickerOptions

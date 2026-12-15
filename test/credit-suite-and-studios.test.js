@@ -1023,3 +1023,54 @@ test('two-step pickers work across OBS Layouts, Framing Presets, Runbooks, Overl
 	assert.deepEqual(pageFb.options, { overlay: 'ov-1', 'page_ov-1': 'pg-1' })
 	assert.deepEqual(cropAct.options, { mode: 'slot', cropSlot: 'slot-camera', 'crop_source_slot-camera': 'Facecam' })
 })
+
+test('OBS source pool input enable/disable action and feedback use two-step pool -> input picker', async () => {
+	const { self, requests } = createMock()
+	self.state.obsLayout.sourcePools = [
+		{
+			id: 'pool-cams',
+			name: 'Cameras',
+			conflictMode: 'swap',
+			sources: [
+				{ sourceName: 'Facecam', disabled: false },
+				{ sourceName: 'Overhead Cam', disabled: true },
+			],
+		},
+	]
+	defineActions(self)
+	defineFeedbacks(self)
+
+	assert.equal(
+		self.feedbacks.obs_source_pool_input_enabled.callback({
+			options: { pool: 'pool-cams', 'pool_source_pool-cams': 'Facecam', state: 'enabled' },
+		}),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_pool_input_enabled.callback({
+			options: { pool: 'pool-cams', 'pool_source_pool-cams': 'Overhead Cam', state: 'disabled' },
+		}),
+		true,
+	)
+	assert.equal(
+		self.feedbacks.obs_source_pool_input_enabled.callback({
+			options: { pool: 'pool-cams', 'pool_source_pool-cams': 'Overhead Cam', state: 'enabled' },
+		}),
+		false,
+	)
+
+	await self.actions.obs_layout_source_pool_toggle_source.callback({
+		options: { pool: 'pool-cams', 'pool_source_pool-cams': 'Overhead Cam', mode: 'toggle' },
+	})
+	await self.actions.obs_layout_source_pool_toggle_source.callback({
+		options: { pool: 'pool-cams', 'pool_source_pool-cams': 'Facecam', mode: 'disable' },
+	})
+
+	assert.deepEqual(
+		requests.map((r) => [r.path, r.opts.body]),
+		[
+			['/api/obs-layout/source-pools/toggle-source', { poolId: 'pool-cams', sourceName: 'Overhead Cam', mode: 'toggle' }],
+			['/api/obs-layout/source-pools/toggle-source', { poolId: 'pool-cams', sourceName: 'Facecam', mode: 'disable' }],
+		],
+	)
+})
