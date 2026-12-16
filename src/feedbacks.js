@@ -297,6 +297,25 @@ module.exports = async function (self) {
 				return options.state === 'disabled' ? isDisabled : !isDisabled
 			},
 		},
+		obs_source_slot_audio_muted: {
+			name: 'OBS Layout: Source slot audio muted',
+			type: 'boolean',
+			defaultStyle: { bgcolor: RED, color: WHITE },
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: obsSlotOnlyChoices(self.state.obsLayout),
+					default: obsSlotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.slot) return false
+				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === options.slot)
+				return Boolean(slot?.audioMuted)
+			},
+		},
 		obs_source_slot_mode: {
 			name: 'OBS Layout: Source Slot Hidden or Standby',
 			type: 'boolean',

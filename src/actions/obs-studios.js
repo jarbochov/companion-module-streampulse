@@ -998,6 +998,39 @@ module.exports = function (self, run) {
 					})
 				})(),
 		},
+		obs_layout_source_slot_audio_mute: {
+			name: 'OBS Layout: Mute / Unmute source slot audio',
+			description:
+				'Mute, unmute, or toggle a Source Slot’s Follow audio directly in StreamPulse so slot switches respect your mute state.',
+			options: [
+				{
+					id: 'slot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Action',
+					choices: [
+						{ id: 'toggle', label: 'Toggle Mute' },
+						{ id: 'mute', label: 'Mute Slot Audio' },
+						{ id: 'unmute', label: 'Unmute Slot Audio' },
+					],
+					default: 'toggle',
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.slot) throw new Error('Select a Source Slot first')
+					return self.api.request('/api/obs-layout/source-slots/audio', {
+						method: 'POST',
+						body: { id: options.slot, mode: options.mode || 'toggle' },
+					})
+				})(),
+		},
 		obs_layout_source_slot_mode: {
 			name: 'OBS Layout: Set source slot hidden or standby',
 			description:

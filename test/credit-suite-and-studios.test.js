@@ -1073,4 +1073,18 @@ test('OBS source pool input enable/disable action and feedback use two-step pool
 			['/api/obs-layout/source-pools/toggle-source', { poolId: 'pool-cams', sourceName: 'Facecam', mode: 'disable' }],
 		],
 	)
+
+	// Slot audio mute action + feedback
+	self.state.obsLayout.sourceSlots[0].audioMuted = true
+	assert.equal(self.feedbacks.obs_source_slot_audio_muted.callback({ options: { slot: 'slot-camera' } }), true)
+	self.state.obsLayout.sourceSlots[0].audioMuted = false
+	assert.equal(self.feedbacks.obs_source_slot_audio_muted.callback({ options: { slot: 'slot-camera' } }), false)
+
+	await self.actions.obs_layout_source_slot_audio_mute.callback({
+		options: { slot: 'slot-camera', mode: 'mute' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/obs-layout/source-slots/audio',
+		opts: { method: 'POST', body: { id: 'slot-camera', mode: 'mute' } },
+	})
 })
