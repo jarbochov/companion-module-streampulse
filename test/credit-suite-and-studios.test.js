@@ -1097,6 +1097,7 @@ test('OBS source pool input enable/disable action and feedback use two-step pool
 	defineVariables(self)
 	updateVariables(self)
 	assert.equal(self.variableValues.obs_slot_camera_audio, 'Elgato Audio')
+	assert.equal(self.variableValues.obs_slot_camera_audio_obs, 'Elgato_Audio')
 	assert.equal(self.variableValues.obs_slot_camera_audio_sources, 'Elgato Audio, Elgato Aux')
 	assert.equal(self.variableValues.obs_slot_camera_audio_muted, 'yes')
 })

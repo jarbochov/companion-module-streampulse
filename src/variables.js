@@ -338,6 +338,7 @@ function defineVariables(self) {
 		defs[`obs_slot_${s}_active`] = { name: `OBS Slot ${label}: active input` }
 		defs[`obs_slot_${s}_mode`] = { name: `OBS Slot ${label}: source, hidden or standby` }
 		defs[`obs_slot_${s}_audio`] = { name: `OBS Slot ${label}: active input primary audio source` }
+		defs[`obs_slot_${s}_audio_obs`] = { name: `OBS Slot ${label}: active audio source (OBS variable format)` }
 		defs[`obs_slot_${s}_audio_sources`] = { name: `OBS Slot ${label}: active input linked audio sources` }
 		defs[`obs_slot_${s}_audio_muted`] = { name: `OBS Slot ${label}: slot audio muted (yes / no)` }
 		defs[`obs_slot_${s}_standby_source`] = { name: `OBS Slot ${label}: standby input (empty = border background)` }
@@ -755,9 +756,11 @@ function updateVariables(self) {
 			? (slot.sources || []).find((entry) => entry?.sourceName === slot.selectedSource)
 			: null
 		const audioList = Array.isArray(activeEntry?.audioSources) ? activeEntry.audioSources.filter(Boolean) : []
+		const primaryAudio = audioList[0] || ''
 		values[`obs_slot_${s}_active`] = slot.selectedSource || (slot.emptyMode === 'standby' ? 'Standby' : 'Hidden')
 		values[`obs_slot_${s}_mode`] = slot.selectedSource ? 'source' : slot.emptyMode === 'standby' ? 'standby' : 'hidden'
-		values[`obs_slot_${s}_audio`] = audioList[0] || ''
+		values[`obs_slot_${s}_audio`] = primaryAudio
+		values[`obs_slot_${s}_audio_obs`] = primaryAudio.replace(/[^a-zA-Z0-9_-]/g, '_')
 		values[`obs_slot_${s}_audio_sources`] = audioList.join(', ')
 		values[`obs_slot_${s}_audio_muted`] = yn(Boolean(slot.audioMuted))
 		values[`obs_slot_${s}_standby_source`] = slot.standbySource || ''
