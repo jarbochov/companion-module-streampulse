@@ -1087,4 +1087,16 @@ test('OBS source pool input enable/disable action and feedback use two-step pool
 		path: '/api/obs-layout/source-slots/audio',
 		opts: { method: 'POST', body: { id: 'slot-camera', mode: 'mute' } },
 	})
+
+	// Active slot audio variables
+	self.state.obsLayout.sourceSlots[0].sources = [
+		{ sourceName: 'Facecam', audioSources: ['Elgato Audio', 'Elgato Aux'], audioMode: 'follow' },
+	]
+	self.state.obsLayout.sourceSlots[0].selectedSource = 'Facecam'
+	self.state.obsLayout.sourceSlots[0].audioMuted = true
+	defineVariables(self)
+	updateVariables(self)
+	assert.equal(self.variableValues.obs_slot_camera_audio, 'Elgato Audio')
+	assert.equal(self.variableValues.obs_slot_camera_audio_sources, 'Elgato Audio, Elgato Aux')
+	assert.equal(self.variableValues.obs_slot_camera_audio_muted, 'yes')
 })
