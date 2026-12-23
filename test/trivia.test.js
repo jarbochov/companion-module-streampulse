@@ -123,6 +123,10 @@ test('Trivia: Companion actions invoke StreamPulse API endpoints', async () => {
 	assert.deepEqual(self.startCalled, { id: 'q-1', duration: 25 })
 	await startAction.callback({ options: { question: 'q-1', duration: 0 } })
 	assert.deepEqual(self.startCalled, { id: 'q-1' }, 'zero lets the saved studio default control the countdown')
+	await startAction.callback({ options: { question: 'q-1', indefinite: true, duration: 30 } })
+	assert.deepEqual(self.startCalled, { id: 'q-1', duration: 0 }, 'indefinite explicitly passes duration: 0 for untimed manual rounds')
+	await startAction.callback({ options: { question: 'q-1', duration: 20, autoReveal: 'false' } })
+	assert.deepEqual(self.startCalled, { id: 'q-1', duration: 20, autoReveal: false })
 
 	// trivia_reveal
 	const revealAction = self.actions.trivia_reveal

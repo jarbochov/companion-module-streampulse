@@ -20,7 +20,7 @@ module.exports = function (self, run) {
 		trivia_start: {
 			name: 'Trivia: Start or show question',
 			description:
-				'Display a question and start countdown; saved Reveal Delay applies after zero and voting closes at zero',
+				'Display a question and start countdown (or run an indefinite untimed manual round); saved Reveal Delay applies after zero',
 			options: [
 				{
 					id: 'question',
@@ -30,21 +30,44 @@ module.exports = function (self, run) {
 					default: '',
 				},
 				{
+					id: 'indefinite',
+					type: 'checkbox',
+					label: 'Indefinite / untimed manual round (no countdown — reveal manually)',
+					default: false,
+				},
+				{
 					id: 'duration',
 					type: 'number',
 					label: 'Timer duration in seconds (0 = studio default)',
 					default: 0,
 					min: 0,
 					max: 300,
+					isVisible: (options) => !options.indefinite,
+				},
+				{
+					id: 'autoReveal',
+					type: 'dropdown',
+					label: 'Auto-reveal after countdown',
+					choices: [
+						{ id: 'default', label: '(Studio default)' },
+						{ id: 'true', label: 'Enable auto-reveal' },
+						{ id: 'false', label: 'Manual reveal only' },
+					],
+					default: 'default',
+					isVisible: (options) => !options.indefinite,
 				},
 			],
 			callback: async ({ options }) =>
 				run(() => {
 					const params = {}
 					if (options.question) params.id = options.question
-					if (options.duration !== undefined && Number(options.duration) > 0) {
+					if (options.indefinite) {
+						params.duration = 0
+					} else if (options.duration !== undefined && Number(options.duration) > 0) {
 						params.duration = Number(options.duration)
 					}
+					if (!options.indefinite && options.autoReveal === 'true') params.autoReveal = true
+					else if (!options.indefinite && options.autoReveal === 'false') params.autoReveal = false
 					return self.api.triviaStart(params)
 				})(),
 		},

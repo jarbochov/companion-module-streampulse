@@ -1104,3 +1104,234 @@ test('OBS source pool input enable/disable action and feedback use two-step pool
 	assert.equal(self.variableValues.obs_slot_camera_audio_sources, 'Elgato Audio, Elgato Aux')
 	assert.equal(self.variableValues.obs_slot_camera_audio_muted, 'yes')
 })
+
+test('Admin token auth sends Bearer header when configured and omits when blank', async () => {
+	const { StreamPulseApi } = require('../src/api')
+	const origFetch = global.fetch
+	const calls = []
+	global.fetch = async (url, init) => {
+		calls.push({ url, init })
+		return { ok: true, status: 200, text: async () => '{"ok":true}' }
+	}
+	try {
+		const authed = new StreamPulseApi('192.168.1.4', 3300, { adminToken: 'secret-tok-123' })
+		await authed.request('/api/obs-layout')
+		await authed.request('/api/obs-layout/layouts/apply', { method: 'POST', body: { id: 'l1' } })
+		const plain = new StreamPulseApi('localhost', 3000)
+		await plain.request('/api/status')
+	} finally {
+		global.fetch = origFetch
+	}
+	assert.equal(calls[0].init.headers.Authorization, 'Bearer secret-tok-123')
+	assert.equal(calls[1].init.headers.Authorization, 'Bearer secret-tok-123')
+	assert.equal(calls[1].init.headers['Content-Type'], 'application/json')
+	assert.equal(calls[2].init.headers, undefined)
+})
+
+test('OBS Layout: skipSlots override, standalone scene audio rules, and Display Library broadcast live controls', async () => {
+	const requests = []
+	const self = {
+		state: {
+			online: true,
+			timers: {},
+			goals: [],
+			rules: [],
+			pages: {},
+			slideshows: [],
+			videos: [],
+			cutouts: [],
+			overlayVisibility: [],
+			variableSets: [],
+			speakers: [],
+			obsLayout: {
+				layouts: [{ id: 'layout-main', name: 'Main Gameplay', sceneName: 'Gameplay' }],
+				sourceSlots: [],
+				sourcePools: [],
+				sourceSlotPresets: [{ id: 'preset-a', name: 'Duo', assignments: [] }],
+				sceneAudioRules: [
+					{ id: 'rule-brb', name: 'Mute Mics on BRB', sceneName: 'BRB', enabled: true },
+				],
+			},
+			variableDisplays: [
+				{ id: 'lt-1', kind: 'lower-third', name: 'Host Lower Third' },
+				{ id: 'qt-1', kind: 'quote-card', name: 'Featured Quote' },
+				{ id: 'sb-1', kind: 'status-bug', name: 'Live Bug' },
+				{ id: 'sc-1', kind: 'score-bug', name: 'Match Score', scoreBug: { sideA: { score: 0 }, sideB: { score: 0 } } },
+				{ id: 'sp-1', kind: 'splits', name: 'Run Splits' },
+				{ id: 'tl-1', kind: 'timeline', name: 'Run of Show' },
+				{ id: 'cm-1', kind: 'comparison', name: 'Head to Head' },
+				{ id: 'ck-1', kind: 'clock', name: 'Studio Clock', clock: { mode: 'digital' } },
+				{ id: 'spk-1', kind: 'speaker-badge', name: 'Guest Badge' },
+			],
+			bingoDisplays: [],
+			checklistDisplays: [{ id: 'chk-1', kind: 'checklist', name: 'Show Checklist' }],
+			carouselDisplays: [{ id: 'car-1', kind: 'carousel', name: 'Sponsor Carousel' }],
+			carouselState: { 'car-1': { paused: true, index: 1 } },
+			broadcastState: {
+				'lt-1': { visible: true, index: 1 },
+				'sb-1': { visible: true, index: 2 },
+				'sc-1': { scoreA: 3, scoreB: 2, seriesA: 1, seriesB: 0, roundLabel: 'FINALS' },
+				'sp-1': { activeIndex: 3 },
+				'ck-1': { visible: false, mode: 'analog' },
+			},
+		},
+		api: {
+			request: async (path, opts = {}) => {
+				requests.push({ path, opts })
+				return { ok: true }
+			},
+			displayLiveAction: async (id, action, body = {}) => {
+				requests.push({ path: `/api/variable-displays/${id}/live/${action}`, opts: { method: 'POST', body } })
+				return { ok: true }
+			},
+			displaySpeakerUpdate: async (id, patch = {}) => {
+				requests.push({ path: `/api/variable-displays/${id}/speaker`, opts: { method: 'POST', body: patch } })
+				return { ok: true }
+			},
+		},
+		async parseVariablesInString(v) {
+			return v
+		},
+		setActionDefinitions(defs) {
+			this.actions = defs
+		},
+		setFeedbackDefinitions(defs) {
+			this.feedbacks = defs
+		},
+		setVariableDefinitions(defs) {
+			this.variableDefinitions = defs
+		},
+		setVariableValues(vals) {
+			this.variableValues = vals
+		},
+		checkFeedbacks() {},
+		async poll() {},
+		log() {},
+	}
+
+	defineActions(self)
+	await defineFeedbacks(self)
+	defineVariables(self)
+	updateVariables(self)
+
+	// OBS Layout apply with skipSlots + scene audio rule toggle + feedback
+	await self.actions.obs_layout_apply.callback({
+		options: { sceneFilter: '', layout: 'layout-main', durationMs: 0, skipSlots: true },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/obs-layout/layouts/apply',
+		opts: { method: 'POST', body: { id: 'layout-main', skipSlots: true } },
+	})
+
+	await self.actions.obs_layout_slot_preset_apply.callback({
+		options: { preset: 'preset-a', skipAudio: true },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/obs-layout/source-slot-presets/apply',
+		opts: { method: 'POST', body: { id: 'preset-a', skipAudio: true } },
+	})
+
+	assert.equal(self.feedbacks.obs_scene_audio_rule_enabled.callback({ options: { rule: 'rule-brb' } }), true)
+	await self.actions.obs_layout_scene_audio_rule_toggle.callback({
+		options: { rule: 'rule-brb', mode: 'disable' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/obs-layout/scene-audio-rules/toggle',
+		opts: { method: 'POST', body: { id: 'rule-brb', mode: 'disable' } },
+	})
+
+	// Checklist toggle sends `done`
+	await self.actions.display_checklist_control.callback({
+		options: { display: 'chk-1', action: 'toggle', index: 2, checked: 'true' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/chk-1/checklist/toggle',
+		opts: { method: 'POST', body: { index: 2, done: true } },
+	})
+
+	// All 9 broadcast/timing/speaker Display Library actions
+	await self.actions.display_lower_third_control.callback({
+		options: { display: 'lt-1', action: 'cue', headline: 'Breaking News', kicker: 'Live Now', tag: 'LIVE' },
+	})
+	assert.deepEqual(requests.at(-1).opts.body, { headline: 'Breaking News', kicker: 'Live Now', tag: 'LIVE' })
+
+	await self.actions.display_quote_card_control.callback({
+		options: { display: 'qt-1', action: 'next' },
+	})
+	assert.equal(requests.at(-1).path, '/api/variable-displays/qt-1/live/next')
+
+	await self.actions.display_status_bug_control.callback({
+		options: { display: 'sb-1', action: 'state', index: 2 },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/sb-1/live/state',
+		opts: { method: 'POST', body: { index: 2 } },
+	})
+
+	await self.actions.display_score_bug_control.callback({
+		options: { display: 'sc-1', action: 'score', side: 'b', valueMode: 'delta', amount: 1 },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/sc-1/live/score',
+		opts: { method: 'POST', body: { side: 'b', delta: 1 } },
+	})
+
+	await self.actions.display_splits_control.callback({
+		options: { display: 'sp-1', action: 'split' },
+	})
+	assert.equal(requests.at(-1).path, '/api/variable-displays/sp-1/live/split')
+
+	await self.actions.display_timeline_control.callback({
+		options: { display: 'tl-1', action: 'jump', index: 4 },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/tl-1/live/jump',
+		opts: { method: 'POST', body: { index: 4 } },
+	})
+
+	await self.actions.display_comparison_control.callback({
+		options: { display: 'cm-1', action: 'left', entry: 'mario' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/cm-1/live/left',
+		opts: { method: 'POST', body: { entry: 'mario' } },
+	})
+
+	await self.actions.display_clock_control.callback({
+		options: { display: 'ck-1', action: 'mode', mode: 'analog' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/ck-1/live/mode',
+		opts: { method: 'POST', body: { mode: 'analog' } },
+	})
+
+	await self.actions.display_speaker_badge_update.callback({
+		options: { display: 'spk-1', name: 'Alex', inputName: 'Guest Mic', showEq: 'true' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/spk-1/speaker',
+		opts: { method: 'POST', body: { name: 'Alex', inputName: 'Guest Mic', showEq: true } },
+	})
+
+	// Feedbacks & dynamic variables for live displays
+	assert.equal(self.feedbacks.display_live_visible.callback({ options: { display: 'lt-1' } }), true)
+	assert.equal(self.feedbacks.display_live_visible.callback({ options: { display: 'ck-1' } }), false)
+	assert.equal(self.feedbacks.display_status_bug_index.callback({ options: { display: 'sb-1', index: 2 } }), true)
+	assert.equal(self.feedbacks.display_status_bug_index.callback({ options: { display: 'sb-1', index: 0 } }), false)
+	assert.equal(self.feedbacks.display_carousel_paused.callback({ options: { display: 'car-1' } }), true)
+
+	assert.equal(self.variableValues.display_match_score_score_a, '3')
+	assert.equal(self.variableValues.display_match_score_score_b, '2')
+	assert.equal(self.variableValues.display_match_score_round, 'FINALS')
+	assert.equal(self.variableValues.display_host_lower_third_visible, 'yes')
+	assert.equal(self.variableValues.display_host_lower_third_index, '2')
+	assert.equal(self.variableValues.display_studio_clock_visible, 'no')
+	assert.equal(self.variableValues.display_studio_clock_mode, 'analog')
+	assert.equal(self.variableValues.display_run_splits_index, '4')
+
+	// choiceSignature tracks sceneAudioRules and variableDisplays
+	const sig1 = choiceSignature(self.state)
+	self.state.obsLayout.sceneAudioRules[0].enabled = false
+	const sig2 = choiceSignature(self.state)
+	assert.notEqual(sig1, sig2)
+})

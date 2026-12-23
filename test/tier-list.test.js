@@ -67,6 +67,12 @@ function createModuleMock() {
 			tierListReset: async () => {
 				self.resetCalled = true
 			},
+			tierListFocus: async (itemId) => {
+				self.focusedItemParam = itemId
+			},
+			tierListClearFocus: async () => {
+				self.clearFocusCalled = true
+			},
 			tierListLoadPreset: async (id) => {
 				self.loadedPresetId = id
 			},
@@ -134,6 +140,18 @@ test('Tier Maker: Companion actions invoke StreamPulse API endpoints', async () 
 	await cancelAction.callback({ options: {} })
 	assert.equal(self.cancelVoteCalled, true)
 
+	// tier_focus_item & tier_focus_clear
+	const focusAction = self.actions.tier_focus_item
+	assert.ok(focusAction, 'tier_focus_item action must exist')
+	await focusAction.callback({ options: { item: 'item-1' } })
+	assert.equal(self.focusedItemParam, 'item-1')
+	await focusAction.callback({ options: { item: '' } })
+	assert.equal(self.focusedItemParam, '')
+	const clearFocusAction = self.actions.tier_focus_clear
+	assert.ok(clearFocusAction, 'tier_focus_clear action must exist')
+	await clearFocusAction.callback({ options: {} })
+	assert.equal(self.clearFocusCalled, true)
+
 	// tier_reset_placements (without confirm)
 	const resetAction = self.actions.tier_reset_placements
 	await resetAction.callback({ options: { confirm: false } })
@@ -170,12 +188,26 @@ test('Tier Maker: Feedbacks and Variables expose live voting state', async () =>
 	assert.equal(self.variableValues.tier_consensus, 'S')
 	assert.equal(self.variableValues.tier_agreement, '80%')
 	assert.equal(self.variableValues.tier_title, 'Retro Games Tier List')
+	assert.equal(self.variableValues.tier_focused, 'no')
+	assert.equal(self.variableValues.tier_focused_item, '')
+	assert.equal(self.variableValues.tier_placed_count, '1')
+	assert.equal(self.variableValues.tier_unranked_count, '1')
 
 	// Feedbacks check
 	assert.equal(self.feedbacks.tier_voting_active.callback(), true)
 	assert.equal(self.feedbacks.tier_vote_locked.callback(), false)
+	assert.equal(self.feedbacks.tier_item_focused.callback({ options: { item: '' } }), false)
 	assert.equal(self.feedbacks.tier_consensus_tier.callback({ options: { tier: 'S' } }), true)
 	assert.equal(self.feedbacks.tier_consensus_tier.callback({ options: { tier: 'A' } }), false)
+
+	// Simulate focused item
+	self.state.tierList.focusedItemId = 'item-1'
+	updateVariables(self)
+	assert.equal(self.variableValues.tier_focused, 'yes')
+	assert.equal(self.variableValues.tier_focused_item, 'Chrono Trigger')
+	assert.equal(self.feedbacks.tier_item_focused.callback({ options: { item: '' } }), true)
+	assert.equal(self.feedbacks.tier_item_focused.callback({ options: { item: 'item-1' } }), true)
+	assert.equal(self.feedbacks.tier_item_focused.callback({ options: { item: 'item-2' } }), false)
 
 	// Simulate locked state
 	self.state.tierList.activeVote.status = 'LOCKED'
@@ -195,6 +227,10 @@ test('Tier Maker: Companion presets are defined in the Tier Maker category', () 
 	assert.equal(self.presets.tier_vote_place.category, 'Tier Maker')
 	assert.ok(self.presets.tier_vote_cancel, 'tier_vote_cancel preset must exist')
 	assert.equal(self.presets.tier_vote_cancel.category, 'Tier Maker')
+	assert.ok(self.presets.tier_focus_next, 'tier_focus_next preset must exist')
+	assert.equal(self.presets.tier_focus_next.category, 'Tier Maker')
+	assert.ok(self.presets.tier_focus_clear, 'tier_focus_clear preset must exist')
+	assert.equal(self.presets.tier_focus_clear.category, 'Tier Maker')
 })
 
 test('Action Search Organization: All actions have clear category prefixes and are logically grouped', () => {

@@ -28,9 +28,15 @@ const {
 	resolvePoolSourceSelection: resolveObsPoolSourceSelection,
 	slotPresetChoices: obsSlotPresetChoices,
 	slotOnlyChoices: obsSlotOnlyChoices,
+	sceneAudioRuleChoices: obsSceneAudioRuleChoices,
 	framingPresetPickerOptions: obsFramingPresetPickerOptions,
 	resolveFramingPresetSelection: resolveObsFramingPresetSelection,
 } = require('./actions/obs-studios')
+const {
+	carouselDisplayChoices,
+	liveVisibleDisplayChoices,
+	statusBugDisplayChoices,
+} = require('./actions/displays')
 const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
 const {
@@ -314,6 +320,25 @@ module.exports = async function (self) {
 				if (self.state.online === false || !options.slot) return false
 				const slot = (self.state.obsLayout?.sourceSlots || []).find((s) => s.id === options.slot)
 				return Boolean(slot?.audioMuted)
+			},
+		},
+		obs_scene_audio_rule_enabled: {
+			name: 'OBS Layout: Standalone scene audio rule enabled',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'rule',
+					type: 'dropdown',
+					label: 'Scene Audio Rule',
+					choices: obsSceneAudioRuleChoices(self.state.obsLayout),
+					default: obsSceneAudioRuleChoices(self.state.obsLayout)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.rule) return false
+				const rule = (self.state.obsLayout?.sceneAudioRules || []).find((r) => r.id === options.rule)
+				return Boolean(rule && rule.enabled !== false)
 			},
 		},
 		obs_source_slot_mode: {
@@ -967,6 +992,32 @@ module.exports = async function (self) {
 				return Boolean(current && target && current === target)
 			},
 		},
+		tier_item_focused: {
+			name: 'Tier Maker: item focused on overlay',
+			type: 'boolean',
+			description: 'True when any item (or a specific item) is currently focused on the Tier List board and OBS overlay',
+			defaultStyle: { bgcolor: BLUE, color: WHITE },
+			options: [
+				{
+					id: 'item',
+					type: 'dropdown',
+					label: 'Item',
+					choices: [
+						{ id: '', label: '(Any focused item)' },
+						...((self.state.tierList?.items || []).map((it) => ({
+							id: it.id,
+							label: it.name || it.id,
+						}))),
+					],
+					default: '',
+				},
+			],
+			callback: ({ options }) => {
+				const focusedId = self.state.tierList?.focusedItemId || self.state.status?.tierList?.focusedItemId || ''
+				if (!focusedId) return false
+				return !options.item || focusedId === options.item
+			},
+		},
 		trivia_phase: {
 			name: 'Trivia: phase status matches',
 			type: 'boolean',
@@ -1092,6 +1143,74 @@ module.exports = async function (self) {
 						? Object.keys(mb.pendingCalls).length
 						: Number(mb?.pendingCount) || 0
 				return count > 0
+			},
+		},
+		display_live_visible: {
+			name: 'Display Library: broadcast display visible',
+			type: 'boolean',
+			description: 'True when a Lower-Third, Quote Card, Status Bug, or Clock display is currently shown',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'display',
+					type: 'dropdown',
+					label: 'Broadcast Display',
+					choices: liveVisibleDisplayChoices(self.state),
+					default: liveVisibleDisplayChoices(self.state)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.display) return false
+				const st = self.state.broadcastState?.[options.display]
+				return st ? st.visible !== false : true
+			},
+		},
+		display_status_bug_index: {
+			name: 'Display Library: status bug active state index',
+			type: 'boolean',
+			description: 'True when the selected Status Bug display is visible and on the chosen 0-based state index',
+			defaultStyle: { bgcolor: BLUE, color: WHITE },
+			options: [
+				{
+					id: 'display',
+					type: 'dropdown',
+					label: 'Status Bug Display',
+					choices: statusBugDisplayChoices(self.state),
+					default: statusBugDisplayChoices(self.state)[0].id,
+				},
+				{
+					id: 'index',
+					type: 'number',
+					label: 'State index (0-based)',
+					default: 0,
+					min: 0,
+					max: 49,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.display) return false
+				const st = self.state.broadcastState?.[options.display]
+				if (!st || st.visible === false) return false
+				return Number(st.index || 0) === Number(options.index || 0)
+			},
+		},
+		display_carousel_paused: {
+			name: 'Display Library: carousel auto-play paused',
+			type: 'boolean',
+			description: 'True when a Showcase Carousel display has auto-play paused',
+			defaultStyle: { bgcolor: AMBER, color: WHITE },
+			options: [
+				{
+					id: 'display',
+					type: 'dropdown',
+					label: 'Carousel Display',
+					choices: carouselDisplayChoices(self.state.carouselDisplays),
+					default: carouselDisplayChoices(self.state.carouselDisplays)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				if (self.state.online === false || !options.display) return false
+				return Boolean(self.state.carouselState?.[options.display]?.paused)
 			},
 		},
 	})

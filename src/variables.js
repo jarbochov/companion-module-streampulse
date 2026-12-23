@@ -173,6 +173,10 @@ const STATIC_VARS = {
 	tier_agreement: 'Tier Maker: consensus agreement percent (e.g. 75%)',
 	tier_time: 'Tier Maker: voting time remaining (seconds or open)',
 	tier_title: 'Tier Maker: list title',
+	tier_focused: 'Tier Maker: item focused on overlay (yes / no)',
+	tier_focused_item: 'Tier Maker: focused item name',
+	tier_placed_count: 'Tier Maker: placed items count',
+	tier_unranked_count: 'Tier Maker: unranked items count',
 	trivia_status: 'Trivia: phase status (idle / question / reveal)',
 	trivia_question: 'Trivia: active question text',
 	trivia_category: 'Trivia: active question category',
@@ -294,6 +298,32 @@ function obsLayoutSceneEntries(obsLayout) {
 const obsLayoutSceneShape = (obsLayout) =>
 	JSON.stringify(obsLayoutSceneEntries(obsLayout).map((entry) => [entry.sceneName, entry.slug]))
 
+const LIVE_DISPLAY_VAR_KINDS = new Set([
+	'lower-third',
+	'quote-card',
+	'status-bug',
+	'score-bug',
+	'splits',
+	'timeline',
+	'clock',
+])
+
+function liveDisplayEntries(displays) {
+	const seen = new Set()
+	return (displays || [])
+		.filter((d) => d && LIVE_DISPLAY_VAR_KINDS.has(d.kind || d.type))
+		.map((display) => {
+			const base = slug(display.name || display.id) || slug(display.id)
+			let s = base
+			if (seen.has(s)) s = `${base}_${slug(display.id)}`
+			seen.add(s)
+			return { display, kind: display.kind || display.type, slug: s }
+		})
+}
+
+const liveDisplayShape = (displays) =>
+	JSON.stringify(liveDisplayEntries(displays).map((entry) => [entry.display.id, entry.kind, entry.slug]))
+
 function defineVariables(self) {
 	const defs = {}
 	for (const [id, name] of Object.entries(STATIC_VARS)) defs[id] = { name }
@@ -359,6 +389,25 @@ function defineVariables(self) {
 		}
 		defs[`${prefix}_audio_source`] = { name: `${label}: OBS audio input name` }
 	}
+	for (const { display, kind, slug: s } of liveDisplayEntries(self.state.variableDisplays)) {
+		const label = `Display ${display.name || display.id}`
+		if (kind === 'score-bug') {
+			defs[`display_${s}_score_a`] = { name: `${label}: Side A score` }
+			defs[`display_${s}_score_b`] = { name: `${label}: Side B score` }
+			defs[`display_${s}_series_a`] = { name: `${label}: Side A series wins` }
+			defs[`display_${s}_series_b`] = { name: `${label}: Side B series wins` }
+			defs[`display_${s}_round`] = { name: `${label}: round label` }
+		} else if (kind === 'clock') {
+			defs[`display_${s}_visible`] = { name: `${label}: visible (yes / no)` }
+			defs[`display_${s}_mode`] = { name: `${label}: mode (digital / analog / analog-digital)` }
+		} else if (kind === 'lower-third' || kind === 'quote-card' || kind === 'status-bug') {
+			defs[`display_${s}_visible`] = { name: `${label}: visible (yes / no)` }
+			defs[`display_${s}_index`] = { name: `${label}: active cue/state (1-based)` }
+		} else if (kind === 'splits' || kind === 'timeline') {
+			defs[`display_${s}_index`] = { name: `${label}: active segment (1-based)` }
+		}
+	}
+	self.liveDisplayShape = liveDisplayShape(self.state.variableDisplays)
 	self.setVariableDefinitions(Object.entries(defs).map(([variableId, def]) => ({ variableId, name: def.name })))
 	self.variableKeys = Object.keys(defs).join(',')
 }
@@ -678,6 +727,17 @@ function updateVariables(self) {
 			? 'open'
 			: String(Math.max(0, Math.round((tlVote.endsAt - Date.now()) / 1000)))
 	values.tier_title = tl?.title || ''
+	const tlItems = Array.isArray(tl?.items) ? tl.items : []
+	const tlFocusedId = tl?.focusedItemId || ''
+	const tlFocusedObj = tlFocusedId ? tlItems.find((it) => it.id === tlFocusedId) : null
+	values.tier_focused = yn(Boolean(tlFocusedId))
+	values.tier_focused_item = tlFocusedObj?.name || ''
+	values.tier_placed_count = String(
+		tl?.placedCount ?? tlItems.filter((it) => Boolean(it.tierId)).length,
+	)
+	values.tier_unranked_count = String(
+		tl?.unrankedCount ?? tlItems.filter((it) => !it.tierId).length,
+	)
 
 	const triviaState = self.state.trivia || self.state.status?.trivia
 	const triviaQ = triviaState?.activeQuestion
@@ -821,6 +881,27 @@ function updateVariables(self) {
 		for (let i = 0; i < set.slotsCount; i++) values[`${prefix}_slot${i + 1}`] = entryLabel(set, set.slots?.[i])
 	}
 
+	const broadcastState = self.state.broadcastState || {}
+	for (const { display, kind, slug: s } of liveDisplayEntries(self.state.variableDisplays)) {
+		const live = broadcastState[display.id] || {}
+		if (kind === 'score-bug') {
+			const sb = display.scoreBug || {}
+			values[`display_${s}_score_a`] = String(live.scoreA ?? sb.sideA?.score ?? 0)
+			values[`display_${s}_score_b`] = String(live.scoreB ?? sb.sideB?.score ?? 0)
+			values[`display_${s}_series_a`] = String(live.seriesA ?? sb.sideA?.series ?? 0)
+			values[`display_${s}_series_b`] = String(live.seriesB ?? sb.sideB?.series ?? 0)
+			values[`display_${s}_round`] = String(live.roundLabel ?? sb.roundLabel ?? '')
+		} else if (kind === 'clock') {
+			values[`display_${s}_visible`] = yn(live.visible !== false)
+			values[`display_${s}_mode`] = String(live.mode || display.clock?.mode || 'digital')
+		} else if (kind === 'lower-third' || kind === 'quote-card' || kind === 'status-bug') {
+			values[`display_${s}_visible`] = yn(live.visible !== false)
+			values[`display_${s}_index`] = String((Number(live.index) || 0) + 1)
+		} else if (kind === 'splits' || kind === 'timeline') {
+			values[`display_${s}_index`] = String((Number(live.activeIndex) || 0) + 1)
+		}
+	}
+
 	// Dynamic variables can be added, removed or renamed at runtime
 	const keys = Object.keys(values).sort().join(',')
 	const customVariableShape = JSON.stringify((st?.customVars || []).map((v) => [v.name, v.key || v.name]))
@@ -829,7 +910,8 @@ function updateVariables(self) {
 		setShape(self.state.variableSets) !== self.variableSetShape ||
 		customVariableShape !== self.customVariableShape ||
 		obsSlotShape(self.state.obsLayout?.sourceSlots) !== self.obsSlotShape ||
-		obsLayoutSceneShape(self.state.obsLayout) !== self.obsLayoutSceneShape
+		obsLayoutSceneShape(self.state.obsLayout) !== self.obsLayoutSceneShape ||
+		liveDisplayShape(self.state.variableDisplays) !== self.liveDisplayShape
 	) {
 		self.valueKeys = keys
 		defineVariables(self)

@@ -121,5 +121,64 @@ module.exports = function () {
 		feedbacks: [],
 	}
 
+	presets['tier_focus_next'] = {
+		type: 'button',
+		category: 'Tier Maker',
+		name: 'Focus Next Unranked Item',
+		style: {
+			text: 'TIER\\nFOCUS\\nNEXT',
+			size: '14',
+			color: WHITE,
+			bgcolor: DARK_GRAY,
+		},
+		steps: [
+			{
+				down: [
+					{
+						actionId: 'tier_focus_item',
+						options: { item: '' },
+					},
+				],
+				up: [],
+			},
+		],
+		feedbacks: [
+			{
+				feedbackId: 'tier_item_focused',
+				options: { item: '' },
+				style: {
+					text: 'FOCUSED\\n$(streampulse:tier_focused_item)',
+					bgcolor: BLUE,
+					color: WHITE,
+					size: '12',
+				},
+			},
+		],
+	}
+
+	presets['tier_focus_clear'] = {
+		type: 'button',
+		category: 'Tier Maker',
+		name: 'Clear Focused Item',
+		style: {
+			text: 'TIER\\nCLEAR\\nFOCUS',
+			size: '14',
+			color: WHITE,
+			bgcolor: DARK_GRAY,
+		},
+		steps: [
+			{
+				down: [
+					{
+						actionId: 'tier_focus_clear',
+						options: {},
+					},
+				],
+				up: [],
+			},
+		],
+		feedbacks: [],
+	}
+
 	return presets
 }

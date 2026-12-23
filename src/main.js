@@ -44,11 +44,13 @@ function initialState() {
 		creditSuite: null,
 		operator: null,
 		multiplayerBingo: null,
+		variableDisplays: [],
 		bingoDisplays: [],
 		checklistDisplays: [],
 		carouselDisplays: [],
 		carouselState: {},
 		checklistState: {},
+		broadcastState: {},
 	}
 }
 
@@ -103,6 +105,13 @@ class ModuleInstance extends InstanceBase {
 				type: 'textinput',
 				id: 'placeholders',
 				label: 'Placeholders to expose (comma separated, e.g. chatter.top, latest.follower, game.name)',
+				width: 12,
+				default: '',
+			},
+			{
+				type: 'secret-text',
+				id: 'adminToken',
+				label: 'Admin token (optional — for remote/Docker/reverse-proxy OBS control)',
 				width: 12,
 				default: '',
 			},
@@ -266,11 +275,13 @@ class ModuleInstance extends InstanceBase {
 			})
 		} else if ((msg.type === 'variable-displays' || msg.type === 'variable-displays-update') && Array.isArray(data.displays)) {
 			this.applyPatch({
+				variableDisplays: data.displays,
 				bingoDisplays: data.displays.filter((d) => d && (d.kind === 'bingo' || d.type === 'bingo')),
 				checklistDisplays: data.displays.filter((d) => d && (d.kind === 'checklist' || d.type === 'checklist')),
 				carouselDisplays: data.displays.filter((d) => d && (d.kind === 'carousel' || d.type === 'carousel')),
 				...(data.carouselState && typeof data.carouselState === 'object' ? { carouselState: data.carouselState } : {}),
 				...(data.checklistState && typeof data.checklistState === 'object' ? { checklistState: data.checklistState } : {}),
+				...(data.broadcastState && typeof data.broadcastState === 'object' ? { broadcastState: data.broadcastState } : {}),
 			})
 		} else if (msg.type === 'multiplayer-bingo-update' && data.session) {
 			this.applyPatch({ multiplayerBingo: data })
@@ -412,7 +423,7 @@ class ModuleInstance extends InstanceBase {
 	startPolling() {
 		this.stopPolling()
 		const host = (this.config.host || 'localhost').trim()
-		this.api = new StreamPulseApi(host, this.config.port || '3000')
+		this.api = new StreamPulseApi(host, this.config.port || '3000', { adminToken: this.config.adminToken })
 		this.lastDiscovery = 0
 		this.lastPoll = 0
 		this.state = initialState()

@@ -26,6 +26,8 @@ const actionIds = [
 	'tier_vote_lock',
 	'tier_vote_end',
 	'tier_vote_cancel',
+	'tier_focus_item',
+	'tier_focus_clear',
 	'tier_reset_placements',
 	'tier_load_preset',
 	'poll_start',
@@ -119,6 +121,8 @@ const presetIds = [
 	'tier_vote_lock',
 	'tier_vote_place',
 	'tier_vote_cancel',
+	'tier_focus_next',
+	'tier_focus_clear',
 ]
 
 function createSelf(populated = false) {
@@ -208,10 +212,10 @@ function digest(value) {
 
 // Action names are included in these snapshots; IDs, options and callbacks remain stable.
 const baseline = {
-	empty: '753f3ebb32e6ee2fcb0aec1caaaa1ded86b04fdef8365dd7c71782a89f994bc6',
-	populated: 'c8d5fafe0bb8d6efde8db04b474febb05ed2d9b5e7f97388f75066c9297ee446',
-	fallback: '7150129f90cb9309c74ad032bd4ee793df452436d91f36e949f693270942abf2',
-	presets: '14cbfff1aad235483a27e8f936c9160515ef302ca5e28b58e110c2e41e527780',
+	empty: '597d4dcaf74910b2317fbf854c999bb22995d28a2370d38653014a2a99689f62',
+	populated: '32b0171240cf2c415ad890e5b963cb031bee925e88de7065fbe6ad20f5d9df60',
+	fallback: '4ebc5d1442ec746abb632337d42703a4facacfedbc6e409420443a8fe65361a9',
+	presets: '30544afad1707a60329ebbff2abeb75063dfeba6de21f2f13d52fc8f07f9719e',
 }
 
 test('Domain assembly preserves legacy IDs, order, options, callbacks and preset definitions', () => {

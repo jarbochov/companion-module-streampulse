@@ -1,12 +1,16 @@
 class StreamPulseApi {
-	constructor(host, port) {
+	constructor(host, port, options = {}) {
 		this.base = `http://${host}:${port}`
+		this.adminToken = String(options.adminToken || '').trim()
 	}
 
 	async request(path, { method = 'GET', body } = {}) {
+		const headers = {}
+		if (body) headers['Content-Type'] = 'application/json'
+		if (this.adminToken) headers.Authorization = `Bearer ${this.adminToken}`
 		const res = await fetch(this.base + path, {
 			method,
-			headers: body ? { 'Content-Type': 'application/json' } : undefined,
+			headers: Object.keys(headers).length ? headers : undefined,
 			body: body ? JSON.stringify(body) : undefined,
 			signal: AbortSignal.timeout(4000),
 		})
@@ -332,8 +336,27 @@ class StreamPulseApi {
 	tierListReset() {
 		return this.request('/api/tier-list/reset', { method: 'POST' })
 	}
+	tierListFocus(itemId = '') {
+		const id = String(itemId || '').trim()
+		return this.request('/api/tier-list/focus', { method: 'POST', body: id ? { itemId: id } : {} })
+	}
+	tierListClearFocus() {
+		return this.request('/api/tier-list/focus/clear', { method: 'POST' })
+	}
 	tierListLoadPreset(presetId) {
 		return this.request(`/api/tier-list/presets/${encodeURIComponent(presetId)}/load`, { method: 'POST' })
+	}
+	displayLiveAction(id, action, body = {}) {
+		return this.request(`/api/variable-displays/${encodeURIComponent(id)}/live/${encodeURIComponent(action)}`, {
+			method: 'POST',
+			body,
+		})
+	}
+	displaySpeakerUpdate(id, patch = {}) {
+		return this.request(`/api/variable-displays/${encodeURIComponent(id)}/speaker`, {
+			method: 'POST',
+			body: patch,
+		})
 	}
 	trivia() {
 		return this.request('/api/trivia')

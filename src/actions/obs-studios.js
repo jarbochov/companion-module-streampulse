@@ -119,6 +119,16 @@ function escapeExpr(value) {
 		.replace(/'/g, "\\'")
 }
 
+function sceneAudioRuleChoices(obsLayout) {
+	const rules = Array.isArray(obsLayout?.sceneAudioRules) ? obsLayout.sceneAudioRules : []
+	return rules.length
+		? rules.map((r) => ({
+				id: r.id,
+				label: `${r.name || r.sceneName || r.id}${r.sceneName && r.name && r.name !== r.sceneName ? ` (${r.sceneName})` : ''}${r.enabled === false ? ' [Off]' : ''}`,
+			}))
+		: [{ id: '', label: '(no scene audio rules found)' }]
+}
+
 function optionKey(prefix, value) {
 	const str = String(value || '')
 	const slug =
@@ -923,7 +933,7 @@ module.exports = function (self, run) {
 		obs_layout_apply: {
 			name: 'OBS Layout: Apply scene layout',
 			description:
-				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Canvas-edge effects require the current OBS Lua helper; their timing is independent of the movement override.',
+				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Optionally keep current Source Slots unchanged while moving/resizing items.',
 			options: [
 				...layoutPickerOptions(self.state.obsLayout),
 				{
@@ -934,6 +944,12 @@ module.exports = function (self, run) {
 					min: 0,
 					max: 10000,
 				},
+				{
+					id: 'skipSlots',
+					type: 'checkbox',
+					label: 'Keep current Source Slots (move/resize only, skip slot recall)',
+					default: false,
+				},
 			],
 			callback: async ({ options }) =>
 				run(() => {
@@ -941,6 +957,7 @@ module.exports = function (self, run) {
 					if (!layoutId) throw new Error('Select a saved OBS layout first')
 					const body = { id: layoutId }
 					if (Number(options.durationMs) > 0) body.durationMs = Number(options.durationMs)
+					if (options.skipSlots === true) body.skipSlots = true
 					return self.api.request('/api/obs-layout/layouts/apply', {
 						method: 'POST',
 						body,
@@ -1167,13 +1184,57 @@ module.exports = function (self, run) {
 					choices: slotPresetChoices(self.state.obsLayout),
 					default: slotPresetChoices(self.state.obsLayout)[0].id,
 				},
+				{
+					id: 'skipAudio',
+					type: 'checkbox',
+					label: 'Skip linked audio changes',
+					default: false,
+				},
 			],
 			callback: async ({ options }) =>
 				run(() => {
 					if (!options.preset) throw new Error('Select a saved Source Slot routing preset first')
 					return self.api.request('/api/obs-layout/source-slot-presets/apply', {
 						method: 'POST',
-						body: { id: options.preset },
+						body: {
+							id: options.preset,
+							...(options.skipAudio === true ? { skipAudio: true } : {}),
+						},
+					})
+				})(),
+		},
+		obs_layout_scene_audio_rule_toggle: {
+			name: 'OBS Layout: Toggle standalone scene audio rule',
+			description: 'Enable, disable, or toggle a standalone OBS Scene Audio Rule (for non-slot scenes).',
+			options: [
+				{
+					id: 'rule',
+					type: 'dropdown',
+					label: 'Scene Audio Rule',
+					choices: sceneAudioRuleChoices(self.state.obsLayout),
+					default: sceneAudioRuleChoices(self.state.obsLayout)[0].id,
+				},
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Action',
+					choices: [
+						{ id: 'toggle', label: 'Toggle (Enable / Disable)' },
+						{ id: 'enable', label: 'Enable' },
+						{ id: 'disable', label: 'Disable' },
+					],
+					default: 'toggle',
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					if (!options.rule) throw new Error('Select a configured Scene Audio Rule first')
+					return self.api.request('/api/obs-layout/scene-audio-rules/toggle', {
+						method: 'POST',
+						body: {
+							id: options.rule,
+							mode: options.mode || 'toggle',
+						},
 					})
 				})(),
 		},
@@ -1532,4 +1593,5 @@ module.exports.placementPickerOptions = placementPickerOptions
 module.exports.resolvePlacementSelection = resolvePlacementSelection
 module.exports.slotOnlyChoices = slotOnlyChoices
 module.exports.slotPresetChoices = slotPresetChoices
+module.exports.sceneAudioRuleChoices = sceneAudioRuleChoices
 module.exports.framingPresetChoices = framingPresetChoices

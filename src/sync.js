@@ -67,11 +67,13 @@ function jobsFor(api, groups, wanted = []) {
 		const data = await api.request('/api/variable-displays')
 		const list = Array.isArray(data?.displays) ? data.displays : []
 		return {
+			variableDisplays: list,
 			bingoDisplays: list.filter((d) => d && (d.kind === 'bingo' || d.type === 'bingo')),
 			checklistDisplays: list.filter((d) => d && (d.kind === 'checklist' || d.type === 'checklist')),
 			carouselDisplays: list.filter((d) => d && (d.kind === 'carousel' || d.type === 'carousel')),
 			carouselState: data?.carouselState && typeof data.carouselState === 'object' ? data.carouselState : {},
 			checklistState: data?.checklistState && typeof data.checklistState === 'object' ? data.checklistState : {},
+			broadcastState: data?.broadcastState && typeof data.broadcastState === 'object' ? data.broadcastState : {},
 		}
 	})
 	add('discovery', async () => ({ matchupPresets: (await api.matchupPresets()).presets || [] }))
@@ -225,6 +227,7 @@ function choiceSignature(state) {
 			preset.name,
 			(preset.assignments || []).map((a) => [a.slotId, a.sourceName, a.emptyMode]),
 		]),
+		(state.obsLayout?.sceneAudioRules || []).map((rule) => [rule.id, rule.name, rule.sceneName, rule.enabled]),
 		(state.obsLayout?.framingPresets || []).map((p) => [
 			p.id,
 			p.sourceName,
@@ -256,6 +259,7 @@ function choiceSignature(state) {
 		(state.bingoDisplays || []).map((d) => [d.id, d.name]),
 		(state.checklistDisplays || []).map((d) => [d.id, d.name]),
 		(state.carouselDisplays || []).map((d) => [d.id, d.name]),
+		(state.variableDisplays || []).map((d) => [d.id, d.kind || d.type || '', d.name]),
 		(state.tournament?.matches || []).map((m) => [
 			m.id,
 			typeof m.entrant1 === 'object' ? m.entrant1?.name : m.entrant1,

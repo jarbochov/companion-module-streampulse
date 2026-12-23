@@ -88,6 +88,27 @@ module.exports = function (self, run) {
 			options: [],
 			callback: async () => run(() => self.api.tierListCancelVote())(),
 		},
+		tier_focus_item: {
+			name: 'Tier Maker: Focus item on overlay',
+			description:
+				'Focus and spotlight a specific item (or next unranked item) on the Tier List board and OBS overlay without starting a vote',
+			options: [
+				{
+					id: 'item',
+					type: 'dropdown',
+					label: 'Item to focus',
+					choices: tierItemChoices(self),
+					default: '',
+				},
+			],
+			callback: async ({ options }) => run(() => self.api.tierListFocus(options.item || ''))(),
+		},
+		tier_focus_clear: {
+			name: 'Tier Maker: Clear focused item',
+			description: 'Dismiss the currently focused item spotlight on both the Tier List board and OBS overlay',
+			options: [],
+			callback: async () => run(() => self.api.tierListClearFocus())(),
+		},
 		tier_reset_placements: {
 			name: 'Tier Maker: Reset item placements',
 			description: 'Move all placed items back to the unranked queue',
