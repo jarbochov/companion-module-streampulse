@@ -934,7 +934,7 @@ module.exports = function (self, run) {
 		obs_layout_apply: {
 			name: 'OBS Layout: Apply scene layout',
 			description:
-				'Apply a saved layout: visible items move; outgoing items use native Hide in place, including omitted previous items. Incoming items use Show at their saved pose. Canvas-edge rules and Keep Source Slots remain supported.',
+				'Apply a saved layout, including its directional Together / Aspect then Move / Move then Aspect rule from the previous active layout. The duration override affects movement only. Sequencing needs the updated Lua helper and Move/Cut. Native Show/Hide, canvas-edge rules and Keep Source Slots remain supported.',
 			options: [
 				...layoutPickerOptions(self.state.obsLayout),
 				{
