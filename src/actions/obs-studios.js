@@ -934,7 +934,7 @@ module.exports = function (self, run) {
 		obs_layout_apply: {
 			name: 'OBS Layout: Apply scene layout',
 			description:
-				'Apply a saved OBS Layout Studio preset, including saved canvas-edge Show/Hide rules when visibility changes. Optionally keep current Source Slots unchanged while moving/resizing items.',
+				'Apply a saved layout: visible items move; outgoing items use native Hide in place, including omitted previous items. Incoming items use Show at their saved pose. Canvas-edge rules and Keep Source Slots remain supported.',
 			options: [
 				...layoutPickerOptions(self.state.obsLayout),
 				{
