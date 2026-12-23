@@ -1495,24 +1495,52 @@ module.exports = function (self, run) {
 		},
 		obs_layout_crop_reset: {
 			name: 'OBS Layout: Reset crop',
-			description: 'Reset only the selected GPU edge crop, one OBS placement crop, or one Source Slot input crop.',
+			description:
+				'Undo Auto-Crop and restore a source or Source Slot back to native uncropped framing (or target a specific GPU, OBS placement, or slot input crop).',
 			options: [
 				{
 					id: 'mode',
 					type: 'dropdown',
 					label: 'Crop type',
 					choices: [
-						{ id: '', label: '(choose a crop type)' },
+						{ id: 'auto', label: 'Auto — Undo Auto-Crop & restore native (Recommended)' },
 						{ id: 'gpu', label: 'GPU edge crop (shared source)' },
 						{ id: 'placement', label: 'OBS placement crop (one scene item)' },
 						{ id: 'slot', label: 'Source Slot input crop' },
 					],
-					default: '',
+					default: 'auto',
+				},
+				{
+					id: 'autoTarget',
+					type: 'dropdown',
+					label: 'Target',
+					choices: [
+						{ id: 'source', label: 'OBS Source (or Frame / Slot scene)' },
+						{ id: 'slot', label: 'Source Slot (and its Frame wrapper)' },
+					],
+					default: 'source',
+					isVisible: (options) => options.mode === 'auto',
+				},
+				{
+					id: 'autoSlot',
+					type: 'dropdown',
+					label: 'Source Slot',
+					choices: slotOnlyChoices(self.state.obsLayout),
+					default: slotOnlyChoices(self.state.obsLayout)[0].id,
+					isVisible: (options) => options.mode === 'auto' && options.autoTarget === 'slot',
 				},
 				...layoutSourceOptions(self.state, 'Manual / variable source override (optional)').map((option) => ({
 					...option,
-					isVisible: (options) => options.mode === 'gpu',
+					isVisible: (options) =>
+						options.mode === 'gpu' || (options.mode === 'auto' && (options.autoTarget || 'source') === 'source'),
 				})),
+				{
+					id: 'restoreNative',
+					type: 'checkbox',
+					label: 'Restore native framing (also reset aspect ratio, zoom & pan to native)',
+					default: true,
+					isVisible: (options) => options.mode === 'auto' || options.mode === 'gpu',
+				},
 				...placementPickerOptions(self.state),
 				...[
 					{ id: 'sceneName', label: 'Scene name' },
@@ -1540,10 +1568,25 @@ module.exports = function (self, run) {
 				run(async () => {
 					const mode = String(options.mode || '')
 					let body
-					if (mode === 'gpu') {
+					if (mode === 'auto') {
+						const restoreNative = options.restoreNative !== false
+						if (options.autoTarget === 'slot') {
+							const slotId = String(options.autoSlot || '').trim()
+							if (!slotId) throw new Error('Select a Source Slot')
+							body = { mode: 'auto', slotId, restoreNative }
+						} else {
+							const sourceName = await selectedLayoutSource(self, options)
+							if (!sourceName) throw new Error('Select an OBS source')
+							body = { mode: 'auto', sourceName, restoreNative }
+						}
+					} else if (mode === 'gpu') {
 						const sourceName = await selectedLayoutSource(self, options)
 						if (!sourceName) throw new Error('Select an OBS source')
-						body = { mode, sourceName }
+						body = {
+							mode,
+							sourceName,
+							...(options.restoreNative === true ? { restoreNative: true } : {}),
+						}
 					} else if (mode === 'slot') {
 						const resolvedSlotCrop = resolveSlotCropSelection(options)
 						if (!resolvedSlotCrop) throw new Error('Select a Source Slot input')

@@ -712,10 +712,12 @@ test('crop reset action targets the explicitly selected crop type', async () => 
 	self.state.obsLayout.sourceSlots[0].slotScene = 'Slot: Camera'
 	defineActions(self)
 	const action = self.actions.obs_layout_crop_reset
-	assert.equal(action.options.find((option) => option.id === 'mode').default, '')
+	assert.equal(action.options.find((option) => option.id === 'mode').default, 'auto')
 	const placement = action.options.find((option) => option.id === 'placement').choices[1]
 	const cropSlot = action.options.find((option) => option.id === 'cropSlot').choices[0]
 	const cropSource = action.options.find((option) => option.id === `crop_source_${cropSlot.id}`).choices[0]
+	await action.callback({ options: { mode: 'auto', autoTarget: 'slot', autoSlot: 'slot-camera', restoreNative: true } })
+	await action.callback({ options: { mode: 'auto', autoTarget: 'source', selectedSource: 'Frame A', restoreNative: true } })
 	await action.callback({ options: { mode: 'gpu', selectedSource: 'Frame A' } })
 	await action.callback({ options: { mode: 'placement', placement: placement.id } })
 	await action.callback({
@@ -731,6 +733,8 @@ test('crop reset action targets the explicitly selected crop type', async () => 
 	assert.deepEqual(
 		requests.map((request) => request.opts.body),
 		[
+			{ mode: 'auto', slotId: 'slot-camera', restoreNative: true },
+			{ mode: 'auto', sourceName: 'Frame A', restoreNative: true },
 			{ mode: 'gpu', sourceName: 'Frame A' },
 			{ mode: 'placement', sceneName: 'Gaming', containerName: 'Gaming', sceneItemId: 7, sourceName: 'Frame A' },
 			{ mode: 'slot', slotId: 'slot-camera', sourceName: 'Facecam' },
