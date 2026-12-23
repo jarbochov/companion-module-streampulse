@@ -448,8 +448,7 @@ function placementPickerOptions(state) {
 			const [sceneName, containerName, , sourceName] = JSON.parse(choice.id)
 			if (!sceneName) continue
 			if (!byScene.has(sceneName)) byScene.set(sceneName, [])
-			const shortLabel =
-				containerName && containerName !== sceneName ? `${containerName} / ${sourceName}` : sourceName
+			const shortLabel = containerName && containerName !== sceneName ? `${containerName} / ${sourceName}` : sourceName
 			byScene.get(sceneName).push({ id: choice.id, label: shortLabel })
 		} catch {
 			// skip
@@ -474,7 +473,9 @@ function placementPickerOptions(state) {
 		choices: allChoices,
 		default: '',
 		isVisibleExpression:
-			scenes.length > 1 ? "$(options:mode) == 'placement' && !$(options:placementScene)" : "$(options:mode) == 'placement'",
+			scenes.length > 1
+				? "$(options:mode) == 'placement' && !$(options:placementScene)"
+				: "$(options:mode) == 'placement'",
 	})
 	if (scenes.length > 1) {
 		for (const scn of scenes) {
@@ -1494,9 +1495,9 @@ module.exports = function (self, run) {
 				})(),
 		},
 		obs_layout_crop_reset: {
-			name: 'OBS Layout: Reset crop',
+			name: 'OBS Layout: Reset crop (Edge Crop & Auto-Trim)',
 			description:
-				'Undo Auto-Crop and restore a source or Source Slot back to native uncropped framing (or target a specific GPU, OBS placement, or slot input crop).',
+				'Clear Edge Crop & Auto-Trim without re-scanning. Auto resolves Source Slot / Frame crop and restores native framing; placement crop is a separate advanced target.',
 			options: [
 				{
 					id: 'mode',
@@ -1504,9 +1505,9 @@ module.exports = function (self, run) {
 					label: 'Crop type',
 					choices: [
 						{ id: 'auto', label: 'Auto — Undo Auto-Crop & restore native (Recommended)' },
-						{ id: 'gpu', label: 'GPU edge crop (shared source)' },
-						{ id: 'placement', label: 'OBS placement crop (one scene item)' },
-						{ id: 'slot', label: 'Source Slot input crop' },
+						{ id: 'gpu', label: 'Edge Crop & Auto-Trim (source / Slot Frame wrappers)' },
+						{ id: 'placement', label: 'Advanced: OBS placement crop only (not GPU edge crop)' },
+						{ id: 'slot', label: 'Advanced: Source Slot input crop' },
 					],
 					default: 'auto',
 				},
