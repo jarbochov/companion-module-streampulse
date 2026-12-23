@@ -2,6 +2,8 @@
 
 Bitfocus Companion module for [StreamPulse](https://github.com/jarbochov/StreamPulse). It builds buttons for timers, goals, alerts and sessions without typing URLs or JSON.
 
+Multiplayer Bingo actions request `history=summary` so archived card grids are not transferred on every button press. Live controls, feedbacks, variables, and saved buttons are unchanged; older servers can safely ignore the optional parameter.
+
 ## Develop
 
 ```

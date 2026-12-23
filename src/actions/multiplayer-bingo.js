@@ -61,7 +61,7 @@ module.exports = function (self, run) {
 				run(() => {
 					const cur = Boolean(self.state.multiplayerBingo?.session?.[options.field])
 					const next = options.mode === 'toggle' ? !cur : options.mode === 'true'
-					return self.api.request('/api/multiplayer-bingo/flags', {
+					return self.api.request('/api/multiplayer-bingo/flags?history=summary', {
 						method: 'POST',
 						body: { [options.field]: next },
 					})
@@ -87,7 +87,7 @@ module.exports = function (self, run) {
 			],
 			callback: async ({ options }) =>
 				run(() =>
-					self.api.request('/api/multiplayer-bingo/focus', {
+					self.api.request('/api/multiplayer-bingo/focus?history=summary', {
 						method: 'POST',
 						body: { card: options.card || '', toggle: Boolean(options.toggle) },
 					}),
@@ -120,9 +120,12 @@ module.exports = function (self, run) {
 					return
 				}
 				return run(() =>
-					self.api.request(`/api/multiplayer-bingo/${options.action === 'shuffle' ? 'shuffle' : 'reset'}`, {
-						method: 'POST',
-					}),
+					self.api.request(
+						`/api/multiplayer-bingo/${options.action === 'shuffle' ? 'shuffle' : 'reset'}?history=summary`,
+						{
+							method: 'POST',
+						},
+					),
 				)()
 			},
 		},
@@ -164,7 +167,7 @@ module.exports = function (self, run) {
 					const body = { prompt }
 					if (options.mode === 'true') body.called = true
 					else if (options.mode === 'false') body.called = false
-					return self.api.request('/api/multiplayer-bingo/call', {
+					return self.api.request('/api/multiplayer-bingo/call?history=summary', {
 						method: 'POST',
 						body,
 					})
@@ -196,7 +199,7 @@ module.exports = function (self, run) {
 				return run(() => {
 					const id = String(options.pack || '').trim()
 					if (!id) throw new Error('Select a prompt pack first')
-					return self.api.request('/api/multiplayer-bingo/packs/select', {
+					return self.api.request('/api/multiplayer-bingo/packs/select?history=summary', {
 						method: 'POST',
 						body: { id },
 					})
@@ -247,7 +250,9 @@ module.exports = function (self, run) {
 			callback: async ({ options }) =>
 				run(async () => {
 					const endpoint =
-						options.action === 'dismiss' ? '/api/multiplayer-bingo/dismiss' : '/api/multiplayer-bingo/confirm'
+						options.action === 'dismiss'
+							? '/api/multiplayer-bingo/dismiss?history=summary'
+							: '/api/multiplayer-bingo/confirm?history=summary'
 					if (options.scope === 'prompt') {
 						const custom = (await self.parseVariablesInString(String(options.customPrompt || ''))).trim()
 						const prompt = Number(custom !== '' ? custom : options.prompt)

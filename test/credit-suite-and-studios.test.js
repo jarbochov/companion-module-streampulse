@@ -434,9 +434,9 @@ test('OBS Layout, Operator Mode and Multiplayer Bingo: actions, feedbacks and va
 				{ id: 'slot-camera', dir: 'next', includeHidden: true, includeStandby: false },
 			],
 			['/api/operator/profile/select', { id: 'op-intermission' }],
-			['/api/multiplayer-bingo/flags', { locked: true }],
-			['/api/multiplayer-bingo/focus', { card: 'card-2', toggle: true }],
-			['/api/multiplayer-bingo/shuffle', undefined],
+			['/api/multiplayer-bingo/flags?history=summary', { locked: true }],
+			['/api/multiplayer-bingo/focus?history=summary', { card: 'card-2', toggle: true }],
+			['/api/multiplayer-bingo/shuffle?history=summary', undefined],
 		],
 	)
 })
@@ -560,13 +560,13 @@ test('Operator Runbooks, Multiplayer Bingo full parity, OBS Aspect, and Display 
 			['/api/operator/runbooks/pre-show/toggle', { index: 1, done: true }],
 			['/api/operator/runbooks/pre-show/toggle', { itemId: 'cue-1' }],
 			['/api/operator/runbooks/pre-show/reset', undefined],
-			['/api/multiplayer-bingo/flags', { fourCorners: false }],
-			['/api/multiplayer-bingo/flags', { confirmCalls: false }],
-			['/api/multiplayer-bingo/call', { prompt: 1, called: true }],
-			['/api/multiplayer-bingo/call', { prompt: 2 }],
-			['/api/multiplayer-bingo/packs/select', { id: 'speedrun-pack' }],
-			['/api/multiplayer-bingo/confirm', { all: true }],
-			['/api/multiplayer-bingo/dismiss', { prompt: 1 }],
+			['/api/multiplayer-bingo/flags?history=summary', { fourCorners: false }],
+			['/api/multiplayer-bingo/flags?history=summary', { confirmCalls: false }],
+			['/api/multiplayer-bingo/call?history=summary', { prompt: 1, called: true }],
+			['/api/multiplayer-bingo/call?history=summary', { prompt: 2 }],
+			['/api/multiplayer-bingo/packs/select?history=summary', { id: 'speedrun-pack' }],
+			['/api/multiplayer-bingo/confirm?history=summary', { all: true }],
+			['/api/multiplayer-bingo/dismiss?history=summary', { prompt: 1 }],
 			['/api/obs-layout/aspect', { sourceName: 'Facecam', action: 'cycle', durationMs: 450 }],
 			['/api/obs-layout/aspect', { sourceName: 'Facecam', action: 'set', ratio: '9:16', durationMs: 600 }],
 			[
@@ -1069,7 +1069,10 @@ test('OBS source pool input enable/disable action and feedback use two-step pool
 	assert.deepEqual(
 		requests.map((r) => [r.path, r.opts.body]),
 		[
-			['/api/obs-layout/source-pools/toggle-source', { poolId: 'pool-cams', sourceName: 'Overhead Cam', mode: 'toggle' }],
+			[
+				'/api/obs-layout/source-pools/toggle-source',
+				{ poolId: 'pool-cams', sourceName: 'Overhead Cam', mode: 'toggle' },
+			],
 			['/api/obs-layout/source-pools/toggle-source', { poolId: 'pool-cams', sourceName: 'Facecam', mode: 'disable' }],
 		],
 	)

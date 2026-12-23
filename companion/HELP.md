@@ -4,6 +4,8 @@ Controls a running [StreamPulse](https://github.com/jarbochov/StreamPulse) serve
 
 **Config:** host and port of the StreamPulse server (default `localhost:3000`).
 
+Multiplayer Bingo controls use compact `history=summary` responses to avoid downloading archived card grids on each action. No button changes are required; full archived cards remain available in StreamPulse Results History and PDF exports.
+
 **Actions:** Search by feature and action, for example `OBS Layout: Select source slot input`, `OBS Border: Set background fill`, or `OBS Pattern: Activate or assign profile`. Other prefixes include Alerts, Overlay, Tier Maker, Polls, Versus, Tournament, Randomizer, Chat Bot, Variables, Timer, Goal, and Session. Action IDs and saved button settings are unchanged when display names are updated.
 
 - **Alerts:** Queue control (skip, pause, resume, clear), mute or unmute alert display (toggle), replay the last 1–50 alerts (configurable count, default 1), fire test alert for a rule, fire an alert or announcement (with optional text override), simulate live stream events (follow, sub, resub, gift, bits, donation, raid, channel points), and test external webhooks or Companion button presses directly.
