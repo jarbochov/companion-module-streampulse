@@ -30,6 +30,7 @@ module.exports = function (self) {
 	}
 
 	const obsActions = obsStudioActions(self, run)
+	const { poll_tournament_dynamic_view, ...legacyTournamentActions } = tournamentActions(self, run)
 	const obsCategory = (prefix) =>
 		Object.fromEntries(Object.entries(obsActions).filter(([, action]) => action.name.startsWith(`${prefix}:`)))
 	const otherObsActions = Object.fromEntries(
@@ -41,8 +42,23 @@ module.exports = function (self) {
 		...overlayActions(self, run),
 		...tierListActions(self, run),
 		...pollActions(self, run),
+		poll_tournament_dynamic_view,
+		poll_tournament_voting_rule: {
+			name: 'Poll Tournament: Set voting rule',
+			description: 'Enable or disable bare numbers, natural keywords, or vote replacement for the current and future match votes.',
+			options: [
+				{ id: 'rule', type: 'dropdown', label: 'Rule', default: 'numberVoting', choices: [
+					{ id: 'numberVoting', label: 'Bare numbers' }, { id: 'keywordVoting', label: 'Natural keywords' },
+					{ id: 'allowVoteChange', label: 'Allow vote changes' },
+				] },
+				{ id: 'enabled', type: 'checkbox', label: 'Enabled', default: true },
+			],
+			callback: async ({ options }) => run(() => self.api.tournamentPost('/settings', {
+				[options.rule]: Boolean(options.enabled),
+			}, true))(),
+		},
 		...matchupActions(self, run),
-		...tournamentActions(self, run),
+		...legacyTournamentActions,
 		...randomizerActions(self, run),
 		...chatActions(self, run),
 		...variableActions(self, run),

@@ -913,6 +913,18 @@ module.exports = async function (self) {
 				return vFocus || pFocus
 			},
 		},
+		poll_tournament_dynamic_view_active: {
+			name: 'Poll Tournament: dynamic view selected',
+			type: 'boolean',
+			description: 'True when the selected live-controlled overlay view matches.',
+			defaultStyle: { bgcolor: BLUE, color: WHITE },
+			options: [{
+				id: 'display', type: 'dropdown', label: 'View', default: 'tree',
+				choices: [{ id: 'tree', label: 'Bracket Tree' }, { id: 'focus', label: 'Focused Tree' }, { id: 'match', label: 'Match HUD' }],
+			}],
+			callback: ({ options }) => !!self.state.pollTournament &&
+				(self.state.pollTournament.viewSettings?.dynamic?.display || 'tree') === options.display,
+		},
 		tournament_bracket_section: {
 			name: 'Tournament: bracket section active',
 			type: 'boolean',

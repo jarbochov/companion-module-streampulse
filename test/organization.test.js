@@ -229,7 +229,7 @@ test('Domain assembly preserves legacy IDs, order, options, callbacks and preset
 		}
 		defineActions(self)
 		definePresets(self)
-		assert.deepEqual(Object.keys(self.actions).slice(0, actionIds.length), actionIds)
+		assert.deepEqual(Object.keys(self.actions).filter((id) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule'].includes(id)).slice(0, actionIds.length), actionIds)
 		assert.deepEqual(Object.keys(self.presets).slice(0, presetIds.length), presetIds)
 		actual[scenario] = digest(Object.fromEntries(actionIds.map((id) => [id, self.actions[id]])))
 		actual.presets = digest(Object.fromEntries(presetIds.map((id) => [id, self.presets[id]])))
@@ -284,7 +284,7 @@ test('Domain assembly appends speaker and OBS definitions without replacing lega
 	definePresets(self)
 	const speakerActionCount = Object.keys(speakerActions(self)).length
 	const addedActions = Object.fromEntries(
-		Object.entries(self.actions).slice(actionIds.length, actionIds.length + speakerActionCount),
+		Object.entries(self.actions).filter(([id]) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule'].includes(id)).slice(actionIds.length, actionIds.length + speakerActionCount),
 	)
 	const speakerPresetCount = Object.keys(speakerPresets(self)).length
 	const addedPresets = Object.fromEntries(

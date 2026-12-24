@@ -235,6 +235,35 @@ module.exports = function (self, run) {
 					return self.api.tournamentPost('/advance', { matchId: m.id, winner: winnerName }, false)
 				})(),
 		},
+		poll_tournament_dynamic_view: {
+			name: 'Poll Tournament: Control dynamic overlay view',
+			description: 'Set the live-controlled poll bracket layout, section, match and automatic following.',
+			options: [
+				{ id: 'display', type: 'dropdown', label: 'View', default: 'no_change', choices: [
+					{ id: 'no_change', label: 'No Change' }, { id: 'tree', label: 'Bracket Tree' },
+					{ id: 'focus', label: 'Focused Match in Tree' }, { id: 'match', label: 'Match HUD' },
+				] },
+				{ id: 'dynamicSection', type: 'dropdown', label: 'Bracket Section', default: 'no_change', choices: [
+					{ id: 'no_change', label: 'No Change' }, { id: 'all', label: 'All' },
+					{ id: 'winners', label: 'Winners' }, { id: 'losers', label: 'Losers' }, { id: 'finals', label: 'Grand Finals' },
+				] },
+				{ id: 'followActive', type: 'dropdown', label: 'Follow Active Match', default: 'no_change', choices: [
+					{ id: 'no_change', label: 'No Change' }, { id: 'true', label: 'On' }, { id: 'false', label: 'Off' },
+				] },
+				{ id: 'targetMatchId', type: 'textinput', label: 'Match ID (blank: no change; use "active" to clear)', default: '', useVariables: true },
+			],
+			callback: async ({ options }) => run(async () => {
+				const body = {}
+				for (const key of ['display', 'dynamicSection', 'followActive']) {
+					if (options[key] && options[key] !== 'no_change') body[key] = options[key]
+				}
+				if (options.targetMatchId) {
+					const id = await self.parseVariablesInString(options.targetMatchId)
+					body.targetMatchId = id === 'active' ? '' : id
+				}
+				return self.api.tournamentPost('/view', body, true)
+			})(),
+		},
 		tournament_view: {
 			name: 'Tournament: Control bracket camera and view',
 			description: 'Control live camera framing, pan across rounds, or switch bracket sections on active OBS overlays',

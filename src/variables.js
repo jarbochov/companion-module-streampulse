@@ -165,6 +165,13 @@ const STATIC_VARS = {
 	tournament_bracket: 'Tournament: live bracket section (all / winners / losers / finals)',
 	poll_tournament_focus: 'Poll Tournament: live camera focus mode active (1 or 0)',
 	poll_tournament_bracket: 'Poll Tournament: live bracket section (all / winners / losers / finals)',
+	poll_tournament_dynamic_view: 'Poll Tournament: dynamic overlay view (tree / focus / match)',
+	poll_tournament_dynamic_section: 'Poll Tournament: selected dynamic bracket section',
+	poll_tournament_dynamic_follow: 'Poll Tournament: automatically follows active match (1 or 0)',
+	poll_tournament_dynamic_match: 'Poll Tournament: selected dynamic match ID',
+	poll_tournament_vote_numbers: 'Poll Tournament: bare number voting enabled (1 or 0)',
+	poll_tournament_vote_keywords: 'Poll Tournament: natural keyword voting enabled (1 or 0)',
+	poll_tournament_vote_change: 'Poll Tournament: vote changes enabled (1 or 0)',
 	tier_voting: 'Tier Maker: vote actively running (yes / no)',
 	tier_vote_status: 'Tier Maker: vote status (idle / active / locked)',
 	tier_item: 'Tier Maker: active item being ranked',
@@ -711,6 +718,13 @@ function updateVariables(self) {
 	values.tournament_bracket = vt?.viewSettings?.bracket || 'all'
 	values.poll_tournament_focus = pt?.viewSettings?.focus ? 1 : 0
 	values.poll_tournament_bracket = pt?.viewSettings?.bracket || 'all'
+	values.poll_tournament_dynamic_view = pt?.viewSettings?.dynamic?.display || 'tree'
+	values.poll_tournament_dynamic_section = pt?.viewSettings?.dynamic?.section || 'all'
+	values.poll_tournament_dynamic_follow = pt?.viewSettings?.dynamic?.followActive ? 1 : 0
+	values.poll_tournament_dynamic_match = pt?.viewSettings?.dynamic?.targetMatchId || ''
+	values.poll_tournament_vote_numbers = pt && pt.numberVoting !== false ? 1 : 0
+	values.poll_tournament_vote_keywords = pt && pt.keywordVoting !== false ? 1 : 0
+	values.poll_tournament_vote_change = pt?.allowVoteChange ? 1 : 0
 
 	const tl = self.state.tierList || self.state.status?.tierList
 	const tlVote = tl?.activeVote

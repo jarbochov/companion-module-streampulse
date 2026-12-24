@@ -68,6 +68,29 @@ test('Tournament View Companion Action triggers /api/tournament/view and /api/po
 	await self.actions.tournament_view.callback({
 		options: { target: 'versus', focus: 'toggle', round: 'no_change', bracket: 'no_change', glide: 'no_change' },
 	})
+
+	test('Poll Tournament dynamic view sends separate display, section and follow controls', async () => {
+		const self = createModuleMock()
+		self.parseVariablesInString = async (value) => value
+		await self.actions.poll_tournament_dynamic_view.callback({
+			options: { display: 'focus', dynamicSection: 'losers', followActive: 'false', targetMatchId: 'lb_1_1' },
+		})
+		assert.deepEqual(self.calls[0], {
+			path: '/api/polls/tournament/view',
+			method: 'POST',
+			body: { display: 'focus', dynamicSection: 'losers', followActive: 'false', targetMatchId: 'lb_1_1' },
+		})
+		self.state.pollTournament.viewSettings.dynamic = { display: 'focus', section: 'losers', followActive: true, targetMatchId: 'lb_1_1' }
+		updateVariables(self)
+		assert.equal(self.variableValues.poll_tournament_dynamic_view, 'focus')
+		assert.equal(self.variableValues.poll_tournament_dynamic_section, 'losers')
+		assert.equal(self.variableValues.poll_tournament_dynamic_follow, 1)
+		assert.equal(self.variableValues.poll_tournament_dynamic_match, 'lb_1_1')
+		assert.equal(self.feedbacks.poll_tournament_dynamic_view_active.callback({ options: { display: 'focus' } }), true)
+		assert.equal(self.feedbacks.poll_tournament_dynamic_view_active.callback({ options: { display: 'tree' } }), false)
+		await self.actions.poll_tournament_voting_rule.callback({ options: { rule: 'numberVoting', enabled: false } })
+		assert.deepEqual(self.calls[1], { path: '/api/polls/tournament/settings', method: 'POST', body: { numberVoting: false } })
+	})
 	assert.equal(self.calls.length, 1)
 	assert.deepEqual(self.calls[0], {
 		path: '/api/tournament/view',

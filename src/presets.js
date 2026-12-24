@@ -39,5 +39,15 @@ module.exports = function (self) {
 		...creditSuitePresets(),
 		...operatorPresets(self),
 		...multiplayerBingoPresets(),
+		...Object.fromEntries(['tree', 'focus', 'match'].map((display) => [`poll_dynamic_${display}`, {
+			type: 'button',
+			category: 'Polls & Trivia',
+			name: `Poll Tournament: ${display} view`,
+			style: { text: `POLL\\n${display.toUpperCase()}`, size: '12', color: 0xffffff, bgcolor: 0x333333 },
+			steps: [{ down: [{ actionId: 'poll_tournament_dynamic_view', options: {
+				display, dynamicSection: 'no_change', followActive: 'no_change', targetMatchId: '',
+			} }], up: [] }],
+			feedbacks: [{ feedbackId: 'poll_tournament_dynamic_view_active', options: { display }, style: { bgcolor: 0x1a73e8 } }],
+		}])),
 	})
 }
