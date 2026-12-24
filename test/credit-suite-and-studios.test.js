@@ -330,6 +330,137 @@ test('Credit Suite: actions, variables, feedbacks, presets and choiceSignature f
 	assert.notEqual(choiceSignature(self.state), sigBefore)
 })
 
+test('Credit Suite presentation: project slides, cue controls and live state', async () => {
+	const { self, requests } = createMock()
+	self.state.creditSuite.projects.push({
+		id: 'slides',
+		name: 'Show',
+		mode: 'presentation',
+		blocks: [
+			{ id: 'one', title: 'Opening', type: 'card', enabled: true },
+			{ id: 'two', title: 'Closing', type: 'card' },
+			{ id: 'hidden', title: 'Hidden', type: 'card', enabled: false },
+			{ id: 'spacer', title: 'Spacer', type: 'spacer', enabled: true },
+		],
+	})
+	self.state.creditSuite.transport = {
+		mode: 'presentation',
+		projectId: 'slides',
+		projectName: 'Show',
+		cueId: 'one',
+		cueName: 'Opening',
+		cueIndex: 0,
+		cueCount: 2,
+		nextCueId: 'two',
+		nextCueName: 'Closing',
+		pendingCueId: 'two',
+		phase: 'holding',
+		manualHold: true,
+		durationSec: null,
+		remainingSec: null,
+		timeSec: 8,
+		buildIndex: 1,
+		buildCount: 3,
+		remainingBuilds: 2,
+		recording: true,
+		programRevision: 7,
+		playing: true,
+	}
+	defineActions(self)
+	defineFeedbacks(self)
+	definePresets(self)
+	defineVariables(self)
+	updateVariables(self)
+	const selection = JSON.stringify(['slides', 'one'])
+	const choices = self.actions.credit_suite_cue_take.options[0].choices
+	assert.deepEqual(
+		choices.map((choice) => choice.label),
+		['Show — Opening', 'Show — Closing'],
+	)
+	assert.deepEqual(
+		self.actions.credit_suite_cue_control.options[1].choices.map((choice) => choice.id),
+		['', 'slides'],
+	)
+	await self.actions.credit_suite_cue_take.callback({ options: { slide: selection } })
+	for (const action of [
+		'next',
+		'previous',
+		'builds/next',
+		'builds/previous',
+		'update',
+		'restart',
+		'clear',
+		'pause',
+		'resume',
+		'record-start',
+		'record-stop',
+		'take',
+	]) {
+		await self.actions.credit_suite_cue_control.callback({ options: { action, project: 'slides' } })
+	}
+	assert.deepEqual(requests[0], {
+		path: '/api/credit-suite/cues/take',
+		opts: { method: 'POST', body: { projectId: 'slides', cueId: 'one' } },
+	})
+	assert.deepEqual(
+		requests.slice(1).map((request) => request.path),
+		[
+			'/api/credit-suite/cues/next',
+			'/api/credit-suite/cues/previous',
+			'/api/credit-suite/cues/builds/next',
+			'/api/credit-suite/cues/builds/previous',
+			'/api/credit-suite/cues/update',
+			'/api/credit-suite/cues/restart',
+			'/api/credit-suite/cues/clear',
+			'/api/credit-suite/cues/pause',
+			'/api/credit-suite/cues/resume',
+			'/api/credit-suite/cues/record-start',
+			'/api/credit-suite/cues/record-stop',
+			'/api/credit-suite/cues/take',
+		],
+	)
+	assert.ok(requests.slice(1).every((request) => request.opts.body.projectId === 'slides'))
+	await self.actions.credit_suite_cue_control.callback({ options: { action: 'next', project: '' } })
+	assert.deepEqual(requests.at(-1).opts.body, {})
+	assert.equal(self.variableValues.credit_suite_duration, 'Hold')
+	assert.equal(self.variableValues.credit_suite_remaining, 'Hold')
+	assert.equal(self.variableValues.credit_suite_progress, '')
+	assert.equal(self.variableValues.credit_suite_cue_index, '1')
+	assert.equal(self.variableValues.credit_suite_next_cue_name, 'Closing')
+	assert.equal(self.variableValues.credit_suite_pending_cue_id, 'two')
+	assert.equal(self.variableValues.credit_suite_remaining_builds, '2')
+	assert.equal(self.variableValues.credit_suite_recording, 'yes')
+	assert.equal(self.variableValues.credit_suite_program_revision, '7')
+	assert.equal(self.feedbacks.credit_suite_cue_live.callback({ options: { slide: selection } }), true)
+	assert.equal(
+		self.feedbacks.credit_suite_cue_live.callback({ options: { slide: JSON.stringify(['other', 'one']) } }),
+		false,
+	)
+	assert.equal(self.feedbacks.credit_suite_cue_phase.callback({ options: { phase: 'holding' } }), true)
+	assert.equal(self.feedbacks.credit_suite_cue_hold.callback(), true)
+	assert.equal(self.feedbacks.credit_suite_cue_recording.callback(), true)
+	assert.equal(self.presets.credit_suite_presentation_next_build.steps[0].down[0].options.action, 'builds/next')
+	self.state.creditSuite.transport.durationSec = 20
+	self.state.creditSuite.transport.remainingSec = 12
+	self.state.creditSuite.transport.manualHold = false
+	updateVariables(self)
+	assert.equal(self.variableValues.credit_suite_duration, '0:20')
+	assert.equal(self.variableValues.credit_suite_remaining, '0:12')
+	assert.equal(self.feedbacks.credit_suite_cue_hold.callback(), false)
+	self.state.online = false
+	assert.equal(self.feedbacks.credit_suite_cue_live.callback({ options: { slide: selection } }), false)
+	self.state.online = true
+	const sig = choiceSignature(self.state)
+	self.state.creditSuite.projects[2].blocks[0].title = 'New opening'
+	assert.notEqual(choiceSignature(self.state), sig)
+	self.state.creditSuite.transport = { playing: false, timeSec: 0, durationSec: 20, remainingSec: 20 }
+	updateVariables(self)
+	assert.equal(self.variableValues.credit_suite_mode, 'credits')
+	assert.equal(self.variableValues.credit_suite_remaining, '0:20')
+	assert.equal(self.variableValues.credit_suite_cue_name, '')
+	assert.equal(self.feedbacks.credit_suite_cue_recording.callback(), false)
+})
+
 test('OBS slot Hidden and Standby modes have independent actions, tallies, preset matches and variables', async () => {
 	const { self, requests } = createMock()
 	const slot = self.state.obsLayout.sourceSlots[0]

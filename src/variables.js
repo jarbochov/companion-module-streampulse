@@ -78,6 +78,23 @@ const STATIC_VARS = {
 	credit_suite_remaining: 'Credit Suite: time remaining (M:SS)',
 	credit_suite_progress: 'Credit Suite: playback progress (percent)',
 	credit_suite_speed: 'Credit Suite: playback speed multiplier',
+	credit_suite_mode: 'Credit Suite: project mode (credits / presentation)',
+	credit_suite_program_project_id: 'Credit Suite: transport project ID',
+	credit_suite_program_project: 'Credit Suite: transport project name',
+	credit_suite_cue_id: 'Credit Suite: live slide ID',
+	credit_suite_cue_name: 'Credit Suite: live slide name',
+	credit_suite_cue_index: 'Credit Suite: live slide number (1-based)',
+	credit_suite_cue_count: 'Credit Suite: slide count',
+	credit_suite_next_cue_id: 'Credit Suite: next slide ID',
+	credit_suite_next_cue_name: 'Credit Suite: next slide name',
+	credit_suite_pending_cue_id: 'Credit Suite: pending slide ID',
+	credit_suite_manual_hold: 'Credit Suite: manual hold (yes / no)',
+	credit_suite_phase: 'Credit Suite: presentation phase',
+	credit_suite_build_index: 'Credit Suite: current build index',
+	credit_suite_build_count: 'Credit Suite: build count',
+	credit_suite_remaining_builds: 'Credit Suite: remaining builds',
+	credit_suite_recording: 'Credit Suite: rehearsal recording (yes / no)',
+	credit_suite_program_revision: 'Credit Suite: live program revision',
 	operator_profile_id: 'Operator Mode: active preset board ID',
 	operator_profile: 'Operator Mode: active preset board name',
 	operator_runbooks_count: 'Operator Mode: saved runbooks count',
@@ -765,6 +782,8 @@ function updateVariables(self) {
 	const csActiveId = csEnabled ? cs.activeProjectId || '' : ''
 	const csActive = csProjects.find((p) => p.id === csActiveId) || null
 	const csTransport = csEnabled ? cs.transport || {} : {}
+	const csPresentation = csTransport.mode === 'presentation'
+	const csIndefinite = csPresentation && !!csTransport.cueId && csTransport.durationSec === null
 	const csPlaying = Boolean(csEnabled && csTransport.playing)
 	const csTime = Number(csTransport.timeSec) || 0
 	const csDur = Number(csTransport.durationSec) || 0
@@ -843,10 +862,39 @@ function updateVariables(self) {
 	values.credit_suite_project_id = csActiveId
 	values.credit_suite_project = csActive?.name || csTransport.projectName || ''
 	values.credit_suite_time = csEnabled ? mss(csTime) : ''
-	values.credit_suite_duration = csEnabled && csDur > 0 ? mss(csDur) : ''
-	values.credit_suite_remaining = csEnabled && csDur > 0 ? mss(csRem) : ''
-	values.credit_suite_progress = csEnabled ? `${csPct}%` : ''
+	values.credit_suite_duration = csEnabled && csIndefinite ? 'Hold' : csEnabled && csDur > 0 ? mss(csDur) : ''
+	values.credit_suite_remaining =
+		csEnabled && csPresentation && !!csTransport.cueId && csTransport.remainingSec === null
+			? 'Hold'
+			: csEnabled && csDur > 0
+				? mss(csRem)
+				: ''
+	values.credit_suite_progress = csEnabled && !csIndefinite ? `${csPct}%` : ''
 	values.credit_suite_speed = csEnabled ? `${Number(csSpeed.toFixed(2))}x` : ''
+	values.credit_suite_mode = csEnabled ? csTransport.mode || csActive?.mode || 'credits' : ''
+	values.credit_suite_program_project_id = csEnabled ? csTransport.projectId || '' : ''
+	values.credit_suite_program_project = csEnabled ? csTransport.projectName || '' : ''
+	values.credit_suite_cue_id = csPresentation ? csTransport.cueId || '' : ''
+	values.credit_suite_cue_name = csPresentation ? csTransport.cueName || '' : ''
+	values.credit_suite_cue_index =
+		csPresentation && Number.isInteger(csTransport.cueIndex) && csTransport.cueIndex >= 0
+			? String(csTransport.cueIndex + 1)
+			: ''
+	values.credit_suite_cue_count = csPresentation && csTransport.cueCount != null ? String(csTransport.cueCount) : ''
+	values.credit_suite_next_cue_id = csPresentation ? csTransport.nextCueId || '' : ''
+	values.credit_suite_next_cue_name = csPresentation ? csTransport.nextCueName || '' : ''
+	values.credit_suite_pending_cue_id = csPresentation ? csTransport.pendingCueId || '' : ''
+	values.credit_suite_manual_hold = csPresentation ? yn(Boolean(csTransport.manualHold)) : ''
+	values.credit_suite_phase = csPresentation ? csTransport.phase || '' : ''
+	values.credit_suite_build_index =
+		csPresentation && csTransport.buildIndex != null ? String(csTransport.buildIndex) : ''
+	values.credit_suite_build_count =
+		csPresentation && csTransport.buildCount != null ? String(csTransport.buildCount) : ''
+	values.credit_suite_remaining_builds =
+		csPresentation && csTransport.remainingBuilds != null ? String(csTransport.remainingBuilds) : ''
+	values.credit_suite_recording = csPresentation ? yn(Boolean(csTransport.recording)) : ''
+	values.credit_suite_program_revision =
+		csPresentation && csTransport.programRevision != null ? String(csTransport.programRevision) : ''
 
 	const op = self.state.operator
 	const opActive = (op?.profiles || []).find((p) => p.id === op?.activeProfileId) || null

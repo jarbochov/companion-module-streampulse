@@ -246,7 +246,12 @@ function choiceSignature(state) {
 			state.sceneItemId,
 			state.sourceName,
 		]),
-		(state.creditSuite?.projects || []).map((project) => [project.id, project.name]),
+		(state.creditSuite?.projects || []).map((project) => [
+			project.id,
+			project.name,
+			project.mode,
+			(project.blocks || []).map((block) => [block.id, block.title, block.type, block.enabled]),
+		]),
 		(state.operator?.profiles || []).map((profile) => [profile.id, profile.name]),
 		(state.operator?.runbooks || []).map((rb) => [
 			rb.id,

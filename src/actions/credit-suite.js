@@ -5,12 +5,111 @@ function projectChoices(state, includeActive = false) {
 	return list.length ? list : [{ id: '', label: '(no projects found)' }]
 }
 
+function slideChoices(state) {
+	const choices = (state?.projects || [])
+		.filter((project) => project.mode === 'presentation')
+		.flatMap((project) =>
+			(Array.isArray(project.blocks) ? project.blocks : [])
+				.filter((block) => block.id && block.enabled !== false && block.type !== 'spacer')
+				.map((block) => ({
+					id: JSON.stringify([project.id, block.id]),
+					label: `${project.name || project.id} — ${block.title || block.id}`,
+				})),
+		)
+	return choices.length ? choices : [{ id: '', label: '(no presentation slides found)' }]
+}
+
 module.exports = function (self, run) {
 	const cs = self.state.creditSuite
 	const projChoices = projectChoices(cs, false)
 	const projChoicesWithActive = projectChoices(cs, true)
+	const presentationChoices = [
+		{ id: '', label: '(Current program / active project)' },
+		...(cs?.projects || [])
+			.filter((project) => project.mode === 'presentation')
+			.map((project) => ({ id: project.id, label: project.name || project.id })),
+	]
 
 	return {
+		credit_suite_cue_control: {
+			name: 'Credit Suite: Presentation slide and build control',
+			description:
+				'Control slides, builds, live updates and rehearsal recording for a Presentation / Graphics project.',
+			options: [
+				{
+					id: 'action',
+					type: 'dropdown',
+					label: 'Action',
+					choices: [
+						{ id: 'next', label: 'Next Slide' },
+						{ id: 'previous', label: 'Previous Slide' },
+						{ id: 'builds/next', label: 'Next Build' },
+						{ id: 'builds/previous', label: 'Previous Build' },
+						{ id: 'take', label: 'Take Current or First Slide' },
+						{ id: 'update', label: 'Update Live Cue' },
+						{ id: 'restart', label: 'Restart Current Slide' },
+						{ id: 'clear', label: 'Clear' },
+						{ id: 'pause', label: 'Pause' },
+						{ id: 'resume', label: 'Resume' },
+						{ id: 'record-start', label: 'Start Rehearsal (from first slide)' },
+						{ id: 'record-stop', label: 'Stop Rehearsal' },
+					],
+					default: 'next',
+				},
+				{ id: 'project', type: 'dropdown', label: 'Project', choices: presentationChoices, default: '' },
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					const allowed = [
+						'next',
+						'previous',
+						'builds/next',
+						'builds/previous',
+						'take',
+						'update',
+						'restart',
+						'clear',
+						'pause',
+						'resume',
+						'record-start',
+						'record-stop',
+					]
+					if (!allowed.includes(options.action)) throw new Error('Select a presentation action')
+					return self.api.request(`/api/credit-suite/cues/${options.action}`, {
+						method: 'POST',
+						body: options.project ? { projectId: options.project } : {},
+					})
+				})(),
+		},
+		credit_suite_cue_take: {
+			name: 'Credit Suite: Take selected presentation slide',
+			description: 'Take a specific enabled slide from a Presentation / Graphics project.',
+			options: [
+				{
+					id: 'slide',
+					type: 'dropdown',
+					label: 'Project / Slide',
+					choices: slideChoices(cs),
+					default: slideChoices(cs)[0].id,
+				},
+			],
+			callback: async ({ options }) =>
+				run(() => {
+					let selection
+					try {
+						selection = JSON.parse(options.slide)
+					} catch {
+						/* Invalid or missing selection. */
+					}
+					if (!Array.isArray(selection) || selection.length !== 2 || !selection[0] || !selection[1]) {
+						throw new Error('Select a presentation slide first')
+					}
+					return self.api.request('/api/credit-suite/cues/take', {
+						method: 'POST',
+						body: { projectId: selection[0], cueId: selection[1] },
+					})
+				})(),
+		},
 		credit_suite_transport: {
 			name: 'Credit Suite: Control playback (play, pause, toggle, restart, stop)',
 			description:
@@ -166,3 +265,4 @@ module.exports = function (self, run) {
 }
 
 module.exports.projectChoices = projectChoices
+module.exports.slideChoices = slideChoices

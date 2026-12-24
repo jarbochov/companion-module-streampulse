@@ -142,6 +142,50 @@ function harness({ definitions = false } = {}) {
 	return { instance, calls, responses, scheduled, sockets }
 }
 
+test('Credit Suite presentation transport and slide changes refresh live variables and choices', () => {
+	const { instance } = harness({ definitions: true })
+	instance.state.online = true
+	instance.handleWebSocketMessage({
+		type: 'credit-suite-update',
+		data: {
+			activeProjectId: 'show',
+			projects: [
+				{ id: 'show', name: 'Show', mode: 'presentation', blocks: [{ id: 'slide', title: 'Intro', type: 'card' }] },
+			],
+		},
+	})
+	instance.handleWebSocketMessage({
+		type: 'credit-suite-transport',
+		data: {
+			mode: 'presentation',
+			projectId: 'show',
+			cueId: 'slide',
+			cueName: 'Intro',
+			cueIndex: 0,
+			phase: 'holding',
+			manualHold: true,
+			durationSec: null,
+			remainingSec: null,
+		},
+	})
+	assert.equal(instance.values.credit_suite_cue_name, 'Intro')
+	assert.equal(instance.values.credit_suite_remaining, 'Hold')
+	assert.equal(
+		instance.feedbacks.credit_suite_cue_live.callback({ options: { slide: JSON.stringify(['show', 'slide']) } }),
+		true,
+	)
+	assert.equal(instance.actions.credit_suite_cue_take.options[0].choices[0].label, 'Show — Intro')
+	instance.handleWebSocketMessage({
+		type: 'credit-suite-update',
+		data: {
+			projects: [
+				{ id: 'show', name: 'Show', mode: 'presentation', blocks: [{ id: 'slide', title: 'Renamed', type: 'card' }] },
+			],
+		},
+	})
+	assert.equal(instance.actions.credit_suite_cue_take.options[0].choices[0].label, 'Show — Renamed')
+})
+
 test('server-shaped timer and page events apply immediately without HTTP and refresh all feedbacks', () => {
 	const { instance, calls } = harness()
 	instance.handleWebSocketMessage({ type: 'timer-update', data: { timer: { id: 'demo', state: 'running' } } })

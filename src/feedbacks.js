@@ -37,7 +37,10 @@ const {
 	liveVisibleDisplayChoices,
 	statusBugDisplayChoices,
 } = require('./actions/displays')
-const { projectChoices: creditSuiteProjectChoices } = require('./actions/credit-suite')
+const {
+	projectChoices: creditSuiteProjectChoices,
+	slideChoices: creditSuiteSlideChoices,
+} = require('./actions/credit-suite')
 const { operatorProfileChoices } = require('./actions/operator')
 const {
 	PROFILE_FIELDS,
@@ -1078,6 +1081,75 @@ module.exports = async function (self) {
 			],
 			callback: ({ options }) =>
 				self.state.online !== false && !!options.project && self.state.creditSuite?.activeProjectId === options.project,
+		},
+		credit_suite_cue_live: {
+			name: 'Credit Suite: presentation slide is live',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				{
+					id: 'slide',
+					type: 'dropdown',
+					label: 'Project / Slide',
+					choices: creditSuiteSlideChoices(self.state.creditSuite),
+					default: creditSuiteSlideChoices(self.state.creditSuite)[0].id,
+				},
+			],
+			callback: ({ options }) => {
+				let selected
+				try {
+					selected = JSON.parse(options.slide)
+				} catch {
+					return false
+				}
+				const transport = self.state.creditSuite?.transport
+				return (
+					self.state.online !== false &&
+					transport?.mode === 'presentation' &&
+					Array.isArray(selected) &&
+					!!transport.cueId &&
+					transport.projectId === selected[0] &&
+					transport.cueId === selected[1]
+				)
+			},
+		},
+		credit_suite_cue_phase: {
+			name: 'Credit Suite: presentation phase matches',
+			type: 'boolean',
+			defaultStyle: { bgcolor: BLUE, color: WHITE },
+			options: [
+				{
+					id: 'phase',
+					type: 'dropdown',
+					label: 'Phase',
+					choices: ['clear', 'entering', 'holding', 'paused'].map((id) => ({ id, label: id })),
+					default: 'holding',
+				},
+			],
+			callback: ({ options }) =>
+				self.state.online !== false &&
+				self.state.creditSuite?.transport?.mode === 'presentation' &&
+				self.state.creditSuite.transport.phase === options.phase,
+		},
+		credit_suite_cue_recording: {
+			name: 'Credit Suite: rehearsal recording',
+			type: 'boolean',
+			defaultStyle: { bgcolor: RED, color: WHITE },
+			options: [],
+			callback: () =>
+				self.state.online !== false &&
+				self.state.creditSuite?.transport?.mode === 'presentation' &&
+				Boolean(self.state.creditSuite.transport.recording),
+		},
+		credit_suite_cue_hold: {
+			name: 'Credit Suite: presentation manual hold',
+			type: 'boolean',
+			defaultStyle: { bgcolor: BLUE, color: WHITE },
+			options: [],
+			callback: () =>
+				self.state.online !== false &&
+				self.state.creditSuite?.transport?.mode === 'presentation' &&
+				Boolean(self.state.creditSuite.transport.manualHold),
 		},
 		operator_profile_active: {
 			name: 'Operator: active preset board matches',
