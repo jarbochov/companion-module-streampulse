@@ -14,7 +14,7 @@ module.exports = function (self, run) {
 		credit_suite_transport: {
 			name: 'Credit Suite: Control playback (play, pause, toggle, restart, stop)',
 			description:
-				'Control live Credit Suite playback on OBS overlays. Variables/Variable Set actions update bound content and appearance live; restart captures updated timing, canvas and audio/video playback settings.',
+				'Control live Credit Suite playback, including composite text/number/logo cards. Variables/Variable Set actions update bound elements and appearance live; restart captures updated timing, canvas and audio/video playback settings.',
 			options: [
 				{
 					id: 'action',
