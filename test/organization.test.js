@@ -212,9 +212,9 @@ function digest(value) {
 
 // Action names are included in these snapshots; IDs, options and callbacks remain stable.
 const baseline = {
-	empty: '597d4dcaf74910b2317fbf854c999bb22995d28a2370d38653014a2a99689f62',
-	populated: '32b0171240cf2c415ad890e5b963cb031bee925e88de7065fbe6ad20f5d9df60',
-	fallback: '4ebc5d1442ec746abb632337d42703a4facacfedbc6e409420443a8fe65361a9',
+	empty: '905aaa70abf8231fa68914116a2e4352d8bd873a0926a4fcd971f4e3ff3401bf',
+	populated: 'c470706c66afa930994dde9964607bda437675a0b608eaaa60a8c865b65f5269',
+	fallback: '83e33fd41eb80a179a8dca2fc7a7471bde185ebccb763ece644b3a042e7e396c',
 	presets: '30544afad1707a60329ebbff2abeb75063dfeba6de21f2f13d52fc8f07f9719e',
 }
 
@@ -229,7 +229,14 @@ test('Domain assembly preserves legacy IDs, order, options, callbacks and preset
 		}
 		defineActions(self)
 		definePresets(self)
-		assert.deepEqual(Object.keys(self.actions).filter((id) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule'].includes(id)).slice(0, actionIds.length), actionIds)
+		assert.deepEqual(
+			Object.keys(self.actions)
+				.filter(
+					(id) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule', 'poll_voting_rules'].includes(id),
+				)
+				.slice(0, actionIds.length),
+			actionIds,
+		)
 		assert.deepEqual(Object.keys(self.presets).slice(0, presetIds.length), presetIds)
 		actual[scenario] = digest(Object.fromEntries(actionIds.map((id) => [id, self.actions[id]])))
 		actual.presets = digest(Object.fromEntries(presetIds.map((id) => [id, self.presets[id]])))
@@ -284,7 +291,11 @@ test('Domain assembly appends speaker and OBS definitions without replacing lega
 	definePresets(self)
 	const speakerActionCount = Object.keys(speakerActions(self)).length
 	const addedActions = Object.fromEntries(
-		Object.entries(self.actions).filter(([id]) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule'].includes(id)).slice(actionIds.length, actionIds.length + speakerActionCount),
+		Object.entries(self.actions)
+			.filter(
+				([id]) => !['poll_tournament_dynamic_view', 'poll_tournament_voting_rule', 'poll_voting_rules'].includes(id),
+			)
+			.slice(actionIds.length, actionIds.length + speakerActionCount),
 	)
 	const speakerPresetCount = Object.keys(speakerPresets(self)).length
 	const addedPresets = Object.fromEntries(

@@ -45,6 +45,52 @@ function createModuleMock(presets = []) {
 	return self
 }
 
+test('Poll presets, custom choices and live voting rules reach the API', async () => {
+	const self = createModuleMock()
+	self.state.pollPresets = [
+		{
+			id: 'p',
+			title: 'Fixture',
+			choices: ['Red', 'Blue'],
+			duration: 60,
+			numberVoting: false,
+			keywordVoting: false,
+			allowVoteChange: true,
+			celebration: { volume: 0, confetti: false },
+		},
+	]
+	await self.actions.poll_start.callback({ options: { preset: 'p', title: '', duration: 60 } })
+	assert.deepEqual(self.calls[0].body, {
+		title: 'Fixture',
+		choices: ['Red', 'Blue'],
+		duration: 60,
+		blind: false,
+		subMultiplier: 1,
+		numberVoting: false,
+		keywordVoting: false,
+		allowVoteChange: true,
+		celebration: { volume: 0, confetti: false },
+	})
+	self.state.pollPresets[0].duration = 0
+	self.state.pollPresets[0].blind = true
+	self.state.pollPresets[0].subMultiplier = 2
+	await self.actions.poll_start.callback({ options: { preset: 'p', title: '', duration: 60, usePresetSettings: true } })
+	assert.equal(self.calls[1].body.duration, 0)
+	assert.equal(self.calls[1].body.blind, true)
+	assert.equal(self.calls[1].body.subMultiplier, 2)
+	await self.actions.poll_start.callback({ options: { title: 'Custom', choices: 'A,B', duration: 60 } })
+	assert.deepEqual(self.calls[2].body.choices, [{ title: 'A' }, { title: 'B' }])
+	await self.actions.poll_voting_rules.callback({
+		options: { numberVoting: false, keywordVoting: true, allowVoteChange: true },
+	})
+	assert.deepEqual(self.calls[3], {
+		path: '/api/polls/settings',
+		method: 'POST',
+		body: { numberVoting: false, keywordVoting: true, allowVoteChange: true },
+	})
+	assert.deepEqual(self.errors, [])
+})
+
 test('Poll Tournament saves templates and checkpoints without fetching library lists', async () => {
 	const self = createModuleMock()
 	assert.equal(self.calls.length, 0)
@@ -102,6 +148,10 @@ test('Fresh Poll Tournament creation fetches the selected template on press with
 		matchDuration: 45,
 		blind: false,
 		subMultiplier: 2,
+		numberVoting: false,
+		keywordVoting: false,
+		allowVoteChange: true,
+		celebration: { volume: 0, confetti: false },
 		announceChat: false,
 		roundRobinLegs: 2,
 		pointsSystem: 'custom',
@@ -137,6 +187,10 @@ test('Fresh Poll Tournament creation fetches the selected template on press with
 				matchDuration: 45,
 				blind: false,
 				subMultiplier: 2,
+				numberVoting: false,
+				keywordVoting: false,
+				allowVoteChange: true,
+				celebration: { volume: 0, confetti: false },
 				announceChat: false,
 				roundRobinLegs: 2,
 				pointsSystem: 'custom',

@@ -54,6 +54,13 @@ module.exports = function (self, run) {
 					label: '2x Subscriber Vote Weight',
 					default: false,
 				},
+				{
+					id: 'usePresetSettings',
+					type: 'checkbox',
+					label: 'Use preset duration, blind voting and subscriber weight',
+					default: false,
+					isVisibleExpression: `$(options:preset) != ''`,
+				},
 			],
 			callback: async ({ options }) =>
 				run(async () => {
@@ -63,9 +70,27 @@ module.exports = function (self, run) {
 						return self.api.pollCreate({
 							title: customTitle || preset.title || preset.name || 'Poll',
 							choices: preset.choices || [],
-							duration: Number(options.duration) || Number(preset.duration) || 60,
-							blind: options.blind !== undefined ? !!options.blind : !!preset.blind,
-							subMultiplier: options.subMultiplier ? 2 : Number(preset.subMultiplier) || 1,
+							duration:
+								options.usePresetSettings &&
+								preset.duration != null &&
+								preset.duration !== '' &&
+								Number.isFinite(Number(preset.duration))
+									? Number(preset.duration)
+									: Number(options.duration) || Number(preset.duration) || 60,
+							blind: options.usePresetSettings
+								? !!preset.blind
+								: options.blind !== undefined
+									? !!options.blind
+									: !!preset.blind,
+							subMultiplier: options.usePresetSettings
+								? Number(preset.subMultiplier) || 1
+								: options.subMultiplier
+									? 2
+									: Number(preset.subMultiplier) || 1,
+							numberVoting: preset.numberVoting !== false,
+							keywordVoting: preset.keywordVoting !== false,
+							allowVoteChange: !!preset.allowVoteChange,
+							celebration: preset.celebration,
 						})
 					}
 					const rawChoices = await self.parseVariablesInString(options.choices || '')
@@ -73,15 +98,32 @@ module.exports = function (self, run) {
 						.split(',')
 						.map((c) => c.trim())
 						.filter(Boolean)
-						.map((label) => ({ label }))
+						.map((title) => ({ title }))
 					return self.api.pollCreate({
 						title: customTitle || 'Chat Poll',
-						choices: choices.length >= 2 ? choices : [{ label: 'Option 1' }, { label: 'Option 2' }],
+						choices: choices.length >= 2 ? choices : [{ title: 'Option 1' }, { title: 'Option 2' }],
 						duration: Number(options.duration) || 60,
 						blind: !!options.blind,
 						subMultiplier: options.subMultiplier ? 2 : 1,
 					})
 				})(),
+		},
+		poll_voting_rules: {
+			name: 'Polls: Set live voting rules',
+			description: 'Set accepted chat votes and vote changes on the active poll and any linked tournament',
+			options: [
+				{ id: 'numberVoting', type: 'checkbox', label: 'Accept bare numbers', default: true },
+				{ id: 'keywordVoting', type: 'checkbox', label: 'Accept natural keywords', default: true },
+				{ id: 'allowVoteChange', type: 'checkbox', label: 'Allow vote changes', default: false },
+			],
+			callback: async ({ options }) =>
+				run(() =>
+					self.api.pollSettings({
+						numberVoting: !!options.numberVoting,
+						keywordVoting: !!options.keywordVoting,
+						allowVoteChange: !!options.allowVoteChange,
+					}),
+				)(),
 		},
 		poll_control: {
 			name: 'Polls: End, extend or cancel active poll',
@@ -167,6 +209,10 @@ module.exports = function (self, run) {
 						'matchDuration',
 						'blind',
 						'subMultiplier',
+						'numberVoting',
+						'keywordVoting',
+						'allowVoteChange',
+						'celebration',
 						'announceChat',
 						'roundRobinLegs',
 						'pointsSystem',

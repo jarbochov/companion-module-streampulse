@@ -291,6 +291,9 @@ class StreamPulseApi {
 	pollCreate(body = {}) {
 		return this.request('/api/polls/create', { method: 'POST', body })
 	}
+	pollSettings(body = {}) {
+		return this.request('/api/polls/settings', { method: 'POST', body })
+	}
 	pollEnd() {
 		return this.request('/api/polls/end', { method: 'POST' })
 	}
