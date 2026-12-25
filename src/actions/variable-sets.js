@@ -396,8 +396,22 @@ module.exports = function (self, run) {
 		},
 		variable_set_directory_order_move: {
 			name: 'Variable Set: Move set in directory',
-			description: 'Move a set by ID in Manual directory mode',
-			options: [text('from', 'Set ID to move'), text('to', 'Move to set ID')],
+			description: 'Move a set to another set position in Manual directory mode',
+			options: (() => {
+				const setChoices = (self.state.variableSets || []).map((s) => ({
+					id: s.id,
+					label: `${s.name || s.id} (${s.id})`,
+				}))
+				const setPicker = (id, label) => ({
+					id,
+					type: 'dropdown',
+					label,
+					choices: setChoices.length ? setChoices : [{ id: '', label: '(Enter set ID)' }],
+					default: setChoices[0]?.id || '',
+					allowCustom: true,
+				})
+				return [setPicker('from', 'Set to move'), setPicker('to', 'Move to set position')]
+			})(),
 			callback: async ({ options }) =>
 				run(async () =>
 					self.api.variableSetDirectoryOrder({

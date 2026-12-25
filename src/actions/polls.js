@@ -67,16 +67,18 @@ module.exports = function (self, run) {
 					const preset = (self.state.pollPresets || []).find((p) => p.id === options.preset)
 					const customTitle = (await self.parseVariablesInString(options.title || '')).trim()
 					if (preset) {
+						const parseDuration = (val, fallback) => {
+							if (val !== undefined && val !== null && val !== '' && Number.isFinite(Number(val))) {
+								return Math.max(0, Number(val))
+							}
+							return fallback
+						}
+						const presetDur = parseDuration(preset.duration, 60)
+						const duration = options.usePresetSettings ? presetDur : parseDuration(options.duration, presetDur)
 						return self.api.pollCreate({
 							title: customTitle || preset.title || preset.name || 'Poll',
 							choices: preset.choices || [],
-							duration:
-								options.usePresetSettings &&
-								preset.duration != null &&
-								preset.duration !== '' &&
-								Number.isFinite(Number(preset.duration))
-									? Number(preset.duration)
-									: Number(options.duration) || Number(preset.duration) || 60,
+							duration,
 							blind: options.usePresetSettings
 								? !!preset.blind
 								: options.blind !== undefined
@@ -99,10 +101,14 @@ module.exports = function (self, run) {
 						.map((c) => c.trim())
 						.filter(Boolean)
 						.map((title) => ({ title }))
+					const customDuration =
+						options.duration !== undefined && options.duration !== null && options.duration !== '' && Number.isFinite(Number(options.duration))
+							? Math.max(0, Number(options.duration))
+							: 60
 					return self.api.pollCreate({
 						title: customTitle || 'Chat Poll',
 						choices: choices.length >= 2 ? choices : [{ title: 'Option 1' }, { title: 'Option 2' }],
-						duration: Number(options.duration) || 60,
+						duration: customDuration,
 						blind: !!options.blind,
 						subMultiplier: options.subMultiplier ? 2 : 1,
 					})
