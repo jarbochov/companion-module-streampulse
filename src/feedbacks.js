@@ -59,6 +59,30 @@ const {
 
 module.exports = async function (self) {
 	self.setFeedbackDefinitions({
+		variable_set_ordering: {
+			name: 'Variable Set: ordering mode',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [
+				setOption(self),
+				{
+					id: 'mode',
+					type: 'dropdown',
+					label: 'Mode',
+					default: 'manual',
+					choices: [
+						{ id: 'manual', label: 'Manual' },
+						{ id: 'recent', label: 'Recently Edited' },
+						{ id: 'name', label: 'Name' },
+						{ id: 'locked', label: 'Locked' },
+					],
+				},
+			],
+			callback: ({ options }) => {
+				const set = (self.state.variableSets || []).find((item) => item.id === options.set)
+				return !!set && (set.ordering?.mode || 'manual') === options.mode
+			},
+		},
 		variable_set_rotating: {
 			name: 'Variable Set: rotation enabled',
 			type: 'boolean',

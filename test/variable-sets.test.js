@@ -41,6 +41,9 @@ function mock() {
 			async variableSetControl(...args) {
 				self.calls.push(args)
 			},
+			async variableSetDirectoryOrder(body) {
+				self.calls.push(['directory', 'order', body])
+			},
 		},
 		async parseVariablesInString(value) {
 			return value.replace('$(test:entry)', 'Alex')
@@ -371,12 +374,14 @@ test('Variable Set values, definitions, feedbacks and presets follow shape and s
 	definePresets(self)
 	assert.ok(Array.isArray(self.definitions))
 	assert.deepEqual(Object.fromEntries(Object.entries(self.values).filter(([id]) => id.startsWith('set_'))), {
+		set_casters_ordering: 'manual',
 		set_casters_rotation: 'on',
 		set_casters_rotation_entry: 'Sam',
 		set_casters_active: 'Alex',
 		set_casters_slot1: 'Alex',
 		set_casters_slot2: 'Sam',
 		set_guest_rotation: 'off',
+		set_guest_ordering: 'manual',
 		set_guest_rotation_entry: '',
 		set_guest_active: 'Lee',
 	})
@@ -384,6 +389,8 @@ test('Variable Set values, definitions, feedbacks and presets follow shape and s
 		self.feedbacks.variable_set_entry_active.callback({ options: { set, entry, source } })
 	assert.equal(self.feedbacks.variable_set_rotating.callback({ options: { set: 'guest' } }), false)
 	assert.equal(self.feedbacks.variable_set_rotating.callback({ options: { set: 'casters' } }), true)
+	assert.equal(self.feedbacks.variable_set_ordering.callback({ options: { set: 'casters', mode: 'manual' } }), true)
+	assert.equal(self.feedbacks.variable_set_ordering.callback({ options: { set: 'missing', mode: 'manual' } }), false)
 	assert.equal(active('casters', 'sam', 'rotation'), true)
 	assert.equal(active('casters', 'Alex', 'slots'), true)
 	assert.equal(active('casters', 'Alex', 'rotation'), false)
@@ -404,6 +411,23 @@ test('Variable Set values, definitions, feedbacks and presets follow shape and s
 	assert.ok(
 		!self.definitions.some((def) => def.variableId === 'set_casters_slot2' || def.variableId === 'set_guest_active'),
 	)
+})
+
+test('Variable Set ordering actions send independent set and directory commands', async () => {
+	const self = mock()
+	defineActions(self)
+	await self.actions.variable_set_order_mode.callback({ options: { set: 'casters', mode: 'recent' } })
+	await self.actions.variable_set_order_move.callback({
+		options: { set: 'casters', kind: 'roster', from: 'sam', to: 'alex' },
+	})
+	await self.actions.variable_set_directory_order_mode.callback({ options: { mode: 'name' } })
+	await self.actions.variable_set_directory_order_move.callback({ options: { from: 'guest', to: 'casters' } })
+	assert.deepEqual(self.calls, [
+		['casters', 'order', { mode: 'recent' }],
+		['casters', 'order', { kind: 'roster', from: 'sam', to: 'alex' }],
+		['directory', 'order', { mode: 'name' }],
+		['directory', 'order', { from: 'guest', to: 'casters' }],
+	])
 })
 
 test('Variable Set IDs preserve consecutive underscores in variable names', () => {

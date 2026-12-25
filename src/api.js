@@ -239,6 +239,9 @@ class StreamPulseApi {
 	variableSetControl(id, action, body = {}) {
 		return this.request(`/api/variables/sets/${encodeURIComponent(id)}/${action}`, { method: 'POST', body })
 	}
+	variableSetDirectoryOrder(body = {}) {
+		return this.request('/api/variables/set-directory-order', { method: 'POST', body })
+	}
 	variable(name, action, body = {}) {
 		const base = `/api/variables/${encodeURIComponent(name)}`
 		return this.request(action === 'set' ? base : `${base}/${action}`, {

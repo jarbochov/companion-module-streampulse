@@ -66,6 +66,18 @@ module.exports = function (self, run) {
 			{ id: 'page', label: 'Page' },
 		],
 	}
+	const orderMode = {
+		id: 'mode',
+		type: 'dropdown',
+		label: 'Ordering mode',
+		default: 'manual',
+		choices: [
+			{ id: 'manual', label: 'Manual' },
+			{ id: 'recent', label: 'Recently Edited' },
+			{ id: 'name', label: 'Name' },
+			{ id: 'locked', label: 'Locked' },
+		],
+	}
 	const queueMove = (name, action) => ({
 		name: `Variable Set: ${name}`,
 		description: `${name} for the selected Variable Set`,
@@ -343,6 +355,57 @@ module.exports = function (self, run) {
 		variable_set_entry_step: entryField('step'),
 		variable_set_entry_add: entryAdd,
 		variable_set_entry_remove: entryRemove,
+		variable_set_order_mode: {
+			name: 'Variable Set: Set entry and slot ordering mode',
+			description: 'Changes live entry and slot order for one set',
+			options: [setOption(self), orderMode],
+			callback: async ({ options }) => run(() => control(options.set, 'order', { mode: options.mode }))(),
+		},
+		variable_set_order_move: {
+			name: 'Variable Set: Move entry or slot',
+			description: 'Move stable entry IDs or slot IDs in Manual mode',
+			options: [
+				setOption(self),
+				{
+					id: 'kind',
+					type: 'dropdown',
+					label: 'Type',
+					default: 'roster',
+					choices: [
+						{ id: 'roster', label: 'Entry' },
+						{ id: 'slots', label: 'Slot' },
+					],
+				},
+				text('from', 'Item ID to move'),
+				text('to', 'Move to item ID'),
+			],
+			callback: async ({ options }) =>
+				run(async () =>
+					control(options.set, 'order', {
+						kind: options.kind,
+						from: await parsed(options.from),
+						to: await parsed(options.to),
+					}),
+				)(),
+		},
+		variable_set_directory_order_mode: {
+			name: 'Variable Set: Set directory ordering mode',
+			description: 'Changes the set list order without changing indexed placeholders',
+			options: [orderMode],
+			callback: async ({ options }) => run(() => self.api.variableSetDirectoryOrder({ mode: options.mode }))(),
+		},
+		variable_set_directory_order_move: {
+			name: 'Variable Set: Move set in directory',
+			description: 'Move a set by ID in Manual directory mode',
+			options: [text('from', 'Set ID to move'), text('to', 'Move to set ID')],
+			callback: async ({ options }) =>
+				run(async () =>
+					self.api.variableSetDirectoryOrder({
+						from: await parsed(options.from),
+						to: await parsed(options.to),
+					}),
+				)(),
+		},
 		variable_set_entry_toggle: {
 			name: 'Variable Set: Toggle or set entry enabled',
 			description: 'Toggle, enable or disable a roster entry for cycling and rotation',

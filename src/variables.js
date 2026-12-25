@@ -363,6 +363,7 @@ function defineVariables(self) {
 	for (const set of self.state.variableSets || []) {
 		const prefix = setPrefix(set.id)
 		const name = set.name || set.id
+		defs[`${prefix}_ordering`] = { name: `Variable Set ${name}: ordering mode` }
 		defs[`${prefix}_rotation`] = { name: `Variable Set ${name}: rotation (on / off)` }
 		defs[`${prefix}_rotation_entry`] = { name: `Variable Set ${name}: rotation entry` }
 		defs[`${prefix}_active`] = { name: `Variable Set ${name}: active entry` }
@@ -889,6 +890,7 @@ function updateVariables(self) {
 
 	for (const set of self.state.variableSets || []) {
 		const prefix = setPrefix(set.id)
+		values[`${prefix}_ordering`] = set.ordering?.mode || 'manual'
 		values[`${prefix}_rotation`] = set.rotation?.enabled ? 'on' : 'off'
 		values[`${prefix}_rotation_entry`] = entryLabel(set, set.rotation?.entryId)
 		values[`${prefix}_active`] = entryLabel(set, set.slotsCount > 0 ? set.slots?.[0] : set.activeEntry)
