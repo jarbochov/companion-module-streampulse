@@ -31,6 +31,7 @@ module.exports = function (self) {
 
 	const obsActions = obsStudioActions(self, run)
 	const { poll_tournament_dynamic_view, ...legacyTournamentActions } = tournamentActions(self, run)
+	const { schedule_metadata_override, ...legacyProductionActions } = productionActions(self, run)
 	const obsCategory = (prefix) =>
 		Object.fromEntries(Object.entries(obsActions).filter(([, action]) => action.name.startsWith(`${prefix}:`)))
 	const otherObsActions = Object.fromEntries(
@@ -63,7 +64,7 @@ module.exports = function (self) {
 		...chatActions(self, run),
 		...variableActions(self, run),
 		...timerGoalActions(self, run),
-		...productionActions(self, run),
+		...legacyProductionActions,
 		...speakerActions(self),
 		...triviaActions(self, run),
 		...variableSetActions(self, run),
@@ -76,5 +77,6 @@ module.exports = function (self) {
 		...operatorActions(self, run),
 		...multiplayerBingoActions(self, run),
 		...displayActions(self, run),
+		schedule_metadata_override,
 	})
 }

@@ -1253,6 +1253,36 @@ test('OBS Layout: skipSlots override, standalone scene audio rules, and Display 
 		opts: { method: 'POST', body: { index: 2, done: true } },
 	})
 
+	await self.actions.display_manual_table_row.callback({
+		options: { display: 'table-1', row: 'row_1', action: 'set', field: 'column_1', value: 'Opening' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/table-1/table/row',
+		opts: { method: 'POST', body: { row: 'row_1', field: 'column_1', value: 'Opening' } },
+	})
+	await self.actions.display_manual_table_row.callback({
+		options: { display: 'table-1', row: 'row_1', action: 'hide' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/variable-displays/table-1/table/row',
+		opts: { method: 'POST', body: { row: 'row_1', enabled: false } },
+	})
+
+	await self.actions.schedule_metadata_override.callback({
+		options: { scope: 'game', target: 'Calculator Game', metadata: '{"system":"TI-92","year":"1995"}' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/twitch/category-mappings/entry',
+		opts: { method: 'POST', body: { match: 'Calculator Game', matchType: 'exact', metadata: { system: 'TI-92', year: '1995' } } },
+	})
+	await self.actions.schedule_metadata_override.callback({
+		options: { scope: 'cue', target: 'cue 1', metadata: '{}' },
+	})
+	assert.deepEqual(requests.at(-1), {
+		path: '/api/ontime/overrides/cue%201',
+		opts: { method: 'POST', body: { metadata: {} } },
+	})
+
 	// All 9 broadcast/timing/speaker Display Library actions
 	await self.actions.display_lower_third_control.callback({
 		options: { display: 'lt-1', action: 'cue', headline: 'Breaking News', kicker: 'Live Now', tag: 'LIVE' },

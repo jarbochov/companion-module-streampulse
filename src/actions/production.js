@@ -1,5 +1,25 @@
 module.exports = function (self, run) {
 	return {
+		schedule_metadata_override: {
+			name: 'Schedule: Set game or cue metadata',
+			description: 'Replace metadata overrides for a game title or one Ontime cue; an empty object clears them.',
+			options: [
+				{ id: 'scope', type: 'dropdown', label: 'Override scope', choices: [{ id: 'game', label: 'Game title' }, { id: 'cue', label: 'Ontime cue' }], default: 'game' },
+				{ id: 'target', type: 'textinput', label: 'Game title or cue ID', default: '', useVariables: true },
+				{ id: 'metadata', type: 'textinput', label: 'Complete metadata override (JSON)', default: '{}', useVariables: true },
+			],
+			callback: async ({ options }) => run(async () => {
+				const target = (await self.parseVariablesInString(String(options.target || ''))).trim()
+				if (!target) throw new Error('Game title or cue ID is required')
+				const metadata = JSON.parse(await self.parseVariablesInString(String(options.metadata || '{}')))
+				if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('Metadata must be a JSON object')
+				const path = options.scope === 'cue'
+					? `/api/ontime/overrides/${encodeURIComponent(target)}`
+					: '/api/twitch/category-mappings/entry'
+				const body = options.scope === 'cue' ? { metadata } : { match: target, matchType: 'exact', metadata }
+				return self.api.request(path, { method: 'POST', body })
+			})(),
+		},
 		mark_clip: {
 			name: 'Production: Mark clip candidate',
 			description: 'Record a timestamped clip candidate marker in the current broadcast session',

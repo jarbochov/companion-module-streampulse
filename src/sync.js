@@ -259,7 +259,7 @@ function choiceSignature(state) {
 		(state.bingoDisplays || []).map((d) => [d.id, d.name]),
 		(state.checklistDisplays || []).map((d) => [d.id, d.name]),
 		(state.carouselDisplays || []).map((d) => [d.id, d.name]),
-		(state.variableDisplays || []).map((d) => [d.id, d.kind || d.type || '', d.name]),
+		(state.variableDisplays || []).map((d) => [d.id, d.kind || d.type || '', d.name, d.kind === 'table' ? d.table?.sourceMode || 'set' : '']),
 		(state.tournament?.matches || []).map((m) => [
 			m.id,
 			typeof m.entrant1 === 'object' ? m.entrant1?.name : m.entrant1,

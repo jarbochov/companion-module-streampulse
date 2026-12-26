@@ -51,7 +51,33 @@ module.exports = function (self, run) {
 	const comparisonChoices = displaysByKind(self.state, 'comparison', '(no comparison displays found)')
 	const clockChoices = displaysByKind(self.state, 'clock', '(no clock displays found)')
 	const speakerBadgeChoices = displaysByKind(self.state, 'speaker-badge', '(no speaker badge displays found)')
+	const manualTableChoices = displayChoices((self.state.variableDisplays || []).filter((d) => d.kind === 'table' && d.table?.sourceMode === 'manual'), '(no manual tables found)')
 	return {
+		display_manual_table_row: {
+			name: 'Display Library: Update manual table row',
+			description: 'Set one cell or show/hide a row in a manual Table. Row and column IDs are shown in the Table designer.',
+			options: [
+				{ id: 'display', type: 'dropdown', label: 'Manual Table', choices: manualTableChoices, default: manualTableChoices[0].id },
+				{ id: 'customDisplay', type: 'textinput', label: 'Override Display ID (optional)', default: '', useVariables: true },
+				{ id: 'row', type: 'textinput', label: 'Row ID', default: '', useVariables: true },
+				{ id: 'action', type: 'dropdown', label: 'Action', choices: [{ id: 'set', label: 'Set cell' }, { id: 'show', label: 'Show row' }, { id: 'hide', label: 'Hide row' }], default: 'set' },
+				{ id: 'field', type: 'textinput', label: 'Column ID', default: '', useVariables: true, isVisible: (options) => options.action === 'set' },
+				{ id: 'value', type: 'textinput', label: 'Cell value', default: '', useVariables: true, isVisible: (options) => options.action === 'set' },
+			],
+			callback: async ({ options }) => run(async () => {
+				const displayId = await resolveDisplayId(self, options, 'manual Table')
+				const row = (await self.parseVariablesInString(String(options.row || ''))).trim()
+				if (!row) throw new Error('Row ID is required')
+				const body = { row }
+				if (options.action === 'show' || options.action === 'hide') body.enabled = options.action === 'show'
+				else {
+					body.field = (await self.parseVariablesInString(String(options.field || ''))).trim()
+					if (!body.field) throw new Error('Column ID is required')
+					body.value = await self.parseVariablesInString(String(options.value || ''))
+				}
+				return self.api.request(`/api/variable-displays/${encodeURIComponent(displayId)}/table/row`, { method: 'POST', body })
+			})(),
+		},
 		display_bingo_control: {
 			name: 'Display Library: Toggle, shuffle or reset bingo card',
 			description: 'Toggle/stamp a cell, shuffle card order, or reset stamps on a saved Display Library Bingo card.',
