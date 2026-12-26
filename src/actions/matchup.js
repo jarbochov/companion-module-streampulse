@@ -126,8 +126,8 @@ module.exports = function (self, run) {
 				run(() => self.api.matchupPost(`/clock/race/${options.action}`, { index: Number(options.runner) || 0 }))(),
 		},
 		matchup_general: {
-			name: 'Versus: Control sides, scores, queue or presets',
-			description: 'Swap competitor sides, reset scores, save match history, navigate the queue, or load a preset',
+			name: 'Versus: Control sides, scores, queue, presets or Variable Set sync',
+			description: 'Swap competitor sides, reset scores, save match history, navigate the queue, load a preset, or control Variable Set sync',
 			options: [
 				{
 					id: 'action',
@@ -140,6 +140,10 @@ module.exports = function (self, run) {
 						{ id: '/queue/next', label: 'Next matchup in queue' },
 						{ id: '/queue/prev', label: 'Previous matchup in queue' },
 						{ id: '/presets/load', label: 'Load matchup preset' },
+						{ id: '/variable-source/sync', label: 'Variable Set: sync competitors now' },
+						{ id: 'var_follow_toggle', label: 'Variable Set: toggle live follow' },
+						{ id: 'var_follow_on', label: 'Variable Set: enable live follow' },
+						{ id: 'var_follow_off', label: 'Variable Set: pause live follow' },
 					],
 					default: '/history/snapshot',
 				},
@@ -153,11 +157,14 @@ module.exports = function (self, run) {
 				},
 			],
 			callback: async ({ options }) =>
-				run(() =>
-					options.action === '/presets/load'
-						? self.api.matchupPost('/presets/load', { id: options.preset })
-						: self.api.matchupPost(options.action),
-				)(),
+				run(() => {
+					if (options.action === '/presets/load') return self.api.matchupPost('/presets/load', { id: options.preset })
+					if (options.action === 'var_follow_toggle')
+						return self.api.matchupPost('/variable-source/follow', { enabled: 'toggle' })
+					if (options.action === 'var_follow_on') return self.api.matchupPost('/variable-source/follow', { enabled: true })
+					if (options.action === 'var_follow_off') return self.api.matchupPost('/variable-source/follow', { enabled: false })
+					return self.api.matchupPost(options.action)
+				})(),
 		},
 	}
 }

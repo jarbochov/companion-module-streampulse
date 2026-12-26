@@ -143,6 +143,8 @@ const STATIC_VARS = {
 	matchup_clock: 'Versus: match clock',
 	matchup_clock_state: 'Versus: clock state (running / paused / off)',
 	matchup_runner_timers_mode: 'Versus: speedrun timer display mode (finish / always)',
+	matchup_variable_set: 'Versus: linked Variable Set ID',
+	matchup_variable_follow: 'Versus: live Variable Set follow (on/off)',
 	poll_active: 'Polls: active poll running (yes / no)',
 	poll_title: 'Polls: current or latest poll question',
 	poll_total_votes: 'Polls: total votes cast',
@@ -643,6 +645,9 @@ function updateVariables(self) {
 	}
 	values.matchup_clock = !clk || !clk.enabled ? '' : fmtT(clk.mode === 'countdown' ? clk.remaining : clk.elapsed)
 	values.matchup_clock_state = !clk || !clk.enabled ? 'off' : clk.isRunning ? 'running' : 'paused'
+	const vs = mu && mu.variableSetsEnabled && mu.variableSource ? mu.variableSource : null
+	values.matchup_variable_set = (vs && vs.setId) || ''
+	values.matchup_variable_follow = vs && vs.enabled ? 'on' : 'off'
 
 	const pollObj = self.state.poll || (st && st.poll) || null
 	const pollIsActive = !!(pollObj && (pollObj.status === 'ACTIVE' || pollObj.status === 'active' || pollObj.active))

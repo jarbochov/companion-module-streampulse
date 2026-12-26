@@ -843,6 +843,14 @@ module.exports = async function (self) {
 				return (mu.competitors || []).some((c) => (Number(c.score) || 0) >= target)
 			},
 		},
+		matchup_variable_follow: {
+			name: 'Versus: live Variable Set follow active',
+			type: 'boolean',
+			description: 'True when Variable Sets are enabled and Versus live follow is turned on',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [],
+			callback: () => !!(self.state.matchup && self.state.matchup.variableSetsEnabled && self.state.matchup.variableSource && self.state.matchup.variableSource.enabled),
+		},
 		poll_active: {
 			name: 'Polls: poll actively running',
 			type: 'boolean',
